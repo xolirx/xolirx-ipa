@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xolirx/xolirx-ipa/releases/latest"><img src="https://img.shields.io/github/v/release/xolirx/xolirx-ipa?style=flat-square&label=release&color=25dbf4" alt="Release"></a>
-  <a href="https://github.com/xolirx/xolirx-ipa/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 x64"></a>
-  <img src="https://img.shields.io/badge/Electron-33-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 33">
-  <img src="https://img.shields.io/badge/%D1%8F%D0%B7%D1%8B%D0%BA-RU%20%2F%20EN-25dbf4?style=flat-square" alt="RU / EN">
-  <a href="https://github.com/xolirx/xolirx-ipa/releases"><img src="https://img.shields.io/github/downloads/xolirx/xolirx-ipa/total?style=flat-square&label=downloads&color=25dbf4" alt="Downloads"></a>
+  <a href="https://github.com/xolirx/xolirx-ipa/releases/latest"><img src="https://img.shields.io/github/v/release/xolirx/xolirx-ipa?style=flat-square&label=release&color=25dbf4&v=2" alt="Release"></a>
+  <a href="https://github.com/xolirx/xolirx-ipa/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4?style=flat-square&logo=windows&logoColor=white&v=2" alt="Windows 10/11 x64"></a>
+  <img src="https://img.shields.io/badge/Electron-33-47848F?style=flat-square&logo=electron&logoColor=white&v=2" alt="Electron 33">
+  <img src="https://img.shields.io/badge/%D1%8F%D0%B7%D1%8B%D0%BA-RU%20%2F%20EN-25dbf4?style=flat-square&v=2" alt="RU / EN">
+  <a href="https://github.com/xolirx/xolirx-ipa/releases"><img src="https://img.shields.io/github/downloads/xolirx/xolirx-ipa/total?style=flat-square&label=downloads&color=25dbf4&v=2" alt="Downloads"></a>
 </p>
 
 ---
