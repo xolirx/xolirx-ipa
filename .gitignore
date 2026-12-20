@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+/screenshots/
+electron-*.log
+*.log
+*.ipa
+*.part
+Thumbs.db
+Desktop.ini
+.DS_Store
+.env

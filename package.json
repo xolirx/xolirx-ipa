@@ -1,0 +1,64 @@
+{
+  "name": "xolirx-ipa",
+  "productName": "XOLIRX IPA",
+  "version": "2.0.0",
+  "description": "XOLIRX IPA — App Store catalog, Apple ID, IPA download manager and iPhone installer",
+  "main": "main.js",
+  "author": "XOLIRX",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.xolirx.ipa",
+    "productName": "XOLIRX IPA",
+    "asar": true,
+    "files": [
+      "main.js",
+      "preload.js",
+      "app.js",
+      "data.js",
+      "restore-data.js",
+      "i18n.js",
+      "index.html",
+      "style.css",
+      "backend/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin/win",
+        "to": "bin/win"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "XOLIRX-IPA-Setup-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}
