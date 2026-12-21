@@ -955,9 +955,15 @@ code{font-family:var(--mono)}
   width:42px;height:42px;flex:0 0 42px;
   display:grid;place-items:center;
   border-radius:12px;
+  overflow:hidden;
   font-size:17px;font-weight:700;letter-spacing:-.02em;line-height:1;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.12), 0 8px 18px -12px rgba(0,0,0,.9);
 }
+.brand-ava.has-img{padding:0;background:#0d0f0f}
+.brand-ava img{width:100%;height:100%;object-fit:cover;display:block}
+.brand-ava .brand-ava-mono{display:none;place-items:center;width:100%;height:100%}
+.brand-ava.is-fallback img{display:none}
+.brand-ava.is-fallback .brand-ava-mono{display:grid}
 .brand-ava.is-long{font-size:12px;letter-spacing:-.03em}
 .brand-ava--lg{width:58px;height:58px;flex:0 0 58px;border-radius:17px;font-size:23px}
 .brand-ava--lg.is-long{font-size:16px}

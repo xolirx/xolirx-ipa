@@ -6,7 +6,7 @@
   document.addEventListener("error", (e) => {
     const target = e.target;
     const wrap = target && target.tagName === "IMG" ? target.parentElement : null;
-    if (wrap && wrap.classList.contains("app-icon")) wrap.classList.add("is-fallback");
+    if (wrap && (wrap.classList.contains("app-icon") || wrap.classList.contains("brand-ava"))) wrap.classList.add("is-fallback");
   }, true);
   const SYNTH_APPS = new Map();
   const CATALOG_STORE_KEY = "xolirx.catalog.v1";
@@ -42,6 +42,21 @@
                                                                            
                                                                    
                                                                               
+  const RESTORE_BRAND_ICON_RULES = [
+    [/^Т-Банк(?:\s|$)/i, "assets/icons/brand-tbank.jpg"],
+    [/^Сбер/i, "assets/icons/brand-sber.jpg"],
+    [/^Альфа/i, "assets/icons/brand-alfa.jpg"],
+    [/^ВТБ(?:\s|$)/i, "assets/icons/brand-vtb.jpg"]
+  ];
+  function restoreBrandIcon(g) {
+    if (!g) return "";
+    if (g.icon) return g.icon;
+    const name = String(g.brand || g.title || "").trim();
+    for (const [re, icon] of RESTORE_BRAND_ICON_RULES) {
+      if (re.test(name)) return icon;
+    }
+    return "";
+  }
   function maskApp(g, m) {
     const id = Number(m.id);
     return {
@@ -50,7 +65,7 @@
       size: m.size || 0,
       rating: m.rating || Math.round((4.1 + ((id % 79) / 100)) * 100) / 100,
       votes: m.votes || 700 + (id % 21000),
-      free: true, icon: "", bundle: g.bundle || "", desc: g.desc || "",
+      free: true, icon: restoreBrandIcon(g), bundle: g.bundle || "", desc: g.desc || "",
       aliases: g.aliases || [], brand: g.brand, mono: g.mono, c1: g.c1, c2: g.c2, ink: g.ink,
       owned: !!m.primary, primary: !!m.primary
     };
@@ -61,7 +76,7 @@
       id: Number(o.id), name: g.title, storeName: "", masked: false, delisted: true,
       dev: g.title, genre: g.genre || "Финансы", ver: o.ver || "", min: "15.0",
       size: o.size || 0, rating: o.rating || 4.4, votes: o.votes || 50000,
-      free: true, icon: "", bundle: g.bundle || "", desc: g.desc || "",
+      free: true, icon: restoreBrandIcon(g), bundle: g.bundle || "", desc: g.desc || "",
       aliases: g.aliases || [], brand: g.brand, mono: g.mono, c1: g.c1, c2: g.c2, ink: g.ink,
       owned: true, primary: false
     };
@@ -69,6 +84,7 @@
   const RESTORE_BY_ID = new Map();
   const BUNDLE_TO_GROUP = new Map();
   RESTORE_GROUPS.forEach((g) => {
+    g.icon = restoreBrandIcon(g);
     if (g.bundle) BUNDLE_TO_GROUP.set(String(g.bundle).toLowerCase(), g);
     if (g.original && g.original.id) RESTORE_BY_ID.set(Number(g.original.id), originalApp(g));
     (g.masks || []).forEach((m) => {
@@ -336,7 +352,7 @@
   function cardActionLabel(app, busy, done) {
     if (busy) return t("card.inDownloads");
     if (done) return t("card.ready");
-    return app.masked ? t("masked.restoreAria", { name: app.name }) : t("card.download", { name: app.name });
+    return app.masked || app.delisted ? t("masked.restoreAria", { name: app.name }) : t("card.download", { name: app.name });
   }
 
   function cardActionHTML(app) {
@@ -583,8 +599,9 @@
     if (d && d.status === "done") {
       return `<button class="btn btn-ghost btn-sm" type="button" data-pur-action="${app.id}">${ICON.check}<span>${esc(t("purchases.open"))}</span></button>`;
     }
-    const label = app.masked ? t("purchases.restore") : t("purchases.download");
-    const cls = app.masked ? "btn btn-soft btn-sm" : "btn btn-ghost btn-sm";
+    const restoreLike = !!(app.masked || app.delisted);
+    const label = restoreLike ? t("purchases.restore") : t("purchases.download");
+    const cls = restoreLike ? "btn btn-soft btn-sm" : "btn btn-ghost btn-sm";
     return `<button class="${cls}" type="button" data-pur-action="${app.id}">${ICON.download}<span>${esc(label)}</span></button>`;
   }
 
@@ -1140,7 +1157,7 @@
     } else {
       ico.innerHTML = ICON.download;
       ico.classList.remove("is-busy");
-      label.textContent = app.masked ? t("modal.restore") : t("modal.download");
+      label.textContent = app.masked || app.delisted ? t("modal.restore") : t("modal.download");
     }
   }
 
@@ -1245,7 +1262,13 @@
     const c1 = /^#[0-9a-f]{3,8}$/i.test(g.c1 || "") ? g.c1 : "#242829";
     const c2 = /^#[0-9a-f]{3,8}$/i.test(g.c2 || "") ? g.c2 : "#161819";
     const ink = /^#[0-9a-f]{3,8}$/i.test(g.ink || "") ? g.ink : "#ffffff";
-    return `<span class="brand-ava${size ? " brand-ava--" + size : ""}${mono.length > 1 ? " is-long" : ""}" style="background:linear-gradient(145deg, ${c1}, ${c2});color:${ink}" aria-hidden="true">${esc(mono)}</span>`;
+    const cls = `brand-ava${size ? " brand-ava--" + size : ""}${mono.length > 1 ? " is-long" : ""}`;
+    const style = `background:linear-gradient(145deg, ${c1}, ${c2});color:${ink}`;
+    const icon = g.icon || restoreBrandIcon(g);
+    if (icon) {
+      return `<span class="${cls} has-img" style="${style}" aria-hidden="true"><img src="${escAttr(icon)}" alt="" loading="lazy"><span class="brand-ava-mono">${esc(mono)}</span></span>`;
+    }
+    return `<span class="${cls}" style="${style}" aria-hidden="true">${esc(mono)}</span>`;
   }
 
   function brandItems(g) {
@@ -1655,6 +1678,10 @@
       else groups = restoreGroupsForQuery(scope.query);
       const out = [];
       groups.forEach((g) => {
+        if (g.original && g.original.id) {
+          const original = RESTORE_BY_ID.get(Number(g.original.id));
+          if (original && original.owned) out.push(original);
+        }
         (g.masks || []).forEach((m) => {
           const app = RESTORE_BY_ID.get(Number(m.id));
           if (app && app.owned) out.push(app);
@@ -1836,12 +1863,15 @@
 
   function maskedResultCardHTML(app, index, mode) {
     if (mode === "restore") {
-      const aria = t("masked.cardAria", { name: app.name, store: app.storeName });
+      const isMask = !!app.masked;
+      const aria = isMask
+        ? t("masked.cardAria", { name: app.name, store: app.storeName })
+        : t("masked.restoreAria", { name: app.name });
       return `<article class="app-card app-card--masked" style="--i:${index}" data-app-id="${app.id}" tabindex="0" aria-label="${escAttr(aria)}">
         <span class="res-icon-wrap">${iconHTML(app)}<span class="res-check" aria-hidden="true">${ICON.check}</span></span>
         <div class="app-info">
           <h3 class="app-name">${esc(app.name)}</h3>
-          <div class="app-dev">${esc(t("masked.cardMask", { store: app.storeName }))}</div>
+          <div class="app-dev">${esc(isMask ? t("masked.cardMask", { store: app.storeName }) : t("masked.cardOriginal"))}</div>
           <div class="app-meta"><span class="star">${ICON.star}${fmtRating(app.rating)}</span><i></i><span>${esc(sizeLabel(app.size))}</span><i></i><span>v${esc(shortVer(app.ver))}</span></div>
         </div>
         ${cardActionHTML(app)}
@@ -2211,7 +2241,7 @@
       if (el) el.textContent = dir || "—";
     });
     const footV = $("#footVersion");
-    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.0"}`;
+    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.1"}`;
     const footP = $("#footPlatform");
     if (footP) footP.textContent = `Electron ${(state.appInfo && state.appInfo.electron) || "—"} · Windows x64`;
   }
