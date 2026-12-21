@@ -56,5 +56,8 @@ contextBridge.exposeInMainWorld("xolirx", {
 
   openExternal: (url) => ipcRenderer.invoke("app:openExternal", { url }),
   fetchText: (url) => ipcRenderer.invoke("net:fetchText", { url }),
+  icons: {
+    resolve: (item) => ipcRenderer.invoke("icons:resolve", item || {})
+  },
   log: (lines = 300) => ipcRenderer.invoke("log:read", { lines })
 });

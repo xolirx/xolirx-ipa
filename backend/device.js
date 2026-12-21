@@ -1,4 +1,4 @@
-const { run, clean } = require("./proc");
+const { run, track, clean } = require("./proc");
 const paths = require("./paths");
 
 async function list() {
@@ -72,7 +72,7 @@ async function install(udid, file, onLine) {
     let child;
     try {
       const { spawn } = require("child_process");
-      child = spawn(exe, args, { windowsHide: true });
+      child = track(spawn(exe, args, { windowsHide: true }));
     } catch (e) {
       resolve({ ok: false, code: -1, text: String(e) });
       return;

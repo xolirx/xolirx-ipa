@@ -9,8 +9,14 @@ const device = require("./backend/device");
 const library = require("./backend/library");
 const appstore = require("./backend/appstore");
 const coreUpdate = require("./backend/core-update");
+const icons = require("./backend/icons");
+const proc = require("./backend/proc");
 
 let win = null;
+let autoCoreTimer = null;
+let quitting = false;
+const RESTART_BLOCK = { ok: false, error: "Приложение перезапускается для применения обновления", restarting: true };
+const guardRestart = () => quitting || coreUpdate.isRestarting();
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) {
@@ -115,10 +121,17 @@ function registerIpc() {
   }));
 
   ipcMain.handle("auth:info", () => ipatool.authInfo());
-  ipcMain.handle("auth:login", (_e, { email, password, code }) => ipatool.login(email, password, code));
-  ipcMain.handle("auth:revoke", () => ipatool.revoke());
+  ipcMain.handle("auth:login", (_e, { email, password, code }) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    return ipatool.login(email, password, code);
+  });
+  ipcMain.handle("auth:revoke", () => {
+    if (guardRestart()) return RESTART_BLOCK;
+    return ipatool.revoke();
+  });
 
   ipcMain.handle("store:search", async (_e, { term, limit = 25, country }) => {
+    if (guardRestart()) return RESTART_BLOCK;
     const storefront = country || (await ipatool.authInfo()).storefront || "us";
     const [native, itunes] = await Promise.all([
       ipatool.search(term, limit),
@@ -153,12 +166,14 @@ function registerIpc() {
   });
 
   ipcMain.handle("store:lookup", async (_e, { ids = [], country } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
     const info = country ? { storefront: country } : await ipatool.authInfo();
     const map = await appstore.lookup(ids, info.storefront || "us");
     return { ok: true, apps: Array.from(map.values()) };
   });
 
   ipcMain.handle("purchases:list", async (_e, { all = false } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
     const info = await ipatool.authInfo();
     const res = await ipatool.listPurchases(all);
     const country = info.storefront || "us";
@@ -184,11 +199,13 @@ function registerIpc() {
   });
 
   ipcMain.handle("versions:list", async (_e, { appId, bundle }) => {
+    if (guardRestart()) return RESTART_BLOCK;
     const r = await ipatool.versionsWithMeta(appId, bundle, 8);
     return r;
   });
 
   ipcMain.handle("ipa:download", async (e, opts = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
     const auth = await ipatool.authInfo();
     if (!auth.ok) {
       return { ok: false, error: "Сначала войдите в Apple ID", needsAuth: true };
@@ -234,18 +251,29 @@ function registerIpc() {
     };
   });
 
-  ipcMain.handle("ipa:cancel", (_e, { jobId }) => ({ ok: ipatool.cancel(jobId) }));
+  ipcMain.handle("ipa:cancel", (_e, { jobId }) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    return { ok: ipatool.cancel(jobId) };
+  });
 
   ipcMain.handle("library:list", () => library.list());
-  ipcMain.handle("library:remove", (_e, { file }) => library.remove(file));
-  ipcMain.handle("library:reveal", (_e, { file }) => library.reveal(file));
+  ipcMain.handle("library:remove", (_e, { file }) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    return library.remove(file);
+  });
+  ipcMain.handle("library:reveal", (_e, { file }) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    return library.reveal(file);
+  });
   ipcMain.handle("library:openDir", () => {
+    if (guardRestart()) return RESTART_BLOCK;
     shell.openPath(settings.downloadsDir());
     return { ok: true, dir: settings.downloadsDir() };
   });
 
   ipcMain.handle("device:list", () => device.list());
   ipcMain.handle("device:install", async (_e, { udid, file, jobId } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
     logger.log("device", "install start job=" + (jobId || "-") + " udid=" + (udid || "-"));
     const res = await device.install(udid, file, (line) => send("install:line", { jobId: jobId || "", line }));
     logger.log("device", "install finish job=" + (jobId || "-") + " ok=" + !!(res && res.ok) + " code=" + (res && res.code));
@@ -253,15 +281,27 @@ function registerIpc() {
   });
 
   ipcMain.handle("core:status", () => coreUpdate.getState());
-  ipcMain.handle("core:check", () => coreUpdate.checkNow());
+  ipcMain.handle("core:check", () => {
+    if (guardRestart()) return coreUpdate.getState();
+    return coreUpdate.checkNow();
+  });
   ipcMain.handle("core:relaunch", () => {
     coreUpdate.relaunch();
-    return { ok: true };
+    return { ok: true, restarting: true };
+  });
+
+  ipcMain.handle("icons:resolve", async (_e, item = {}) => {
+    if (guardRestart()) return { ...RESTART_BLOCK, key: item && item.key ? String(item.key) : "", dataUrl: "" };
+    return icons.resolve(item);
   });
 
   ipcMain.handle("settings:get", () => settings.load());
-  ipcMain.handle("settings:set", (_e, patch) => settings.save(patch));
+  ipcMain.handle("settings:set", (_e, patch) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    return settings.save(patch);
+  });
   ipcMain.handle("settings:pickFolder", async () => {
+    if (guardRestart()) return RESTART_BLOCK;
     const res = await dialog.showOpenDialog(win, {
       title: "Папка для IPA",
       defaultPath: settings.downloadsDir(),
@@ -273,11 +313,45 @@ function registerIpc() {
   });
 
   ipcMain.handle("app:openExternal", (_e, { url }) => {
+    if (guardRestart()) return RESTART_BLOCK;
     if (/^https?:/i.test(String(url || ""))) shell.openExternal(url);
     return { ok: true };
   });
 
   ipcMain.handle("log:read", (_e, { lines = 300 } = {}) => ({ text: logger.read(lines), path: logger.pathOf() }));
+}
+
+function stopBackground() {
+  if (autoCoreTimer) {
+    clearInterval(autoCoreTimer);
+    autoCoreTimer = null;
+  }
+}
+
+function shutdownChildren() {
+  try { ipatool.cancelAll(); } catch { }
+  try { proc.killAll(); } catch { }
+}
+
+function saveWindowBounds() {
+  try {
+    const b = win && !win.isDestroyed() ? win.getBounds() : null;
+    if (b) settings.save({ lastWindow: b });
+  } catch { }
+}
+
+function shutdownForRelaunch() {
+  stopBackground();
+  shutdownChildren();
+  saveWindowBounds();
+  try {
+    if (win && !win.isDestroyed()) {
+      win.removeAllListeners("close");
+      win.removeAllListeners("closed");
+      win.destroy();
+    }
+  } catch { }
+  win = null;
 }
 
 function ipatoolPath() {
@@ -297,7 +371,9 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     app.setAppUserModelId("app.xolirx.ipa");
+    coreUpdate.setBeforeRelaunch(shutdownForRelaunch);
     coreUpdate.init();
+    icons.init();
     coreUpdate.onState((snap) => send("core:state", snap));
     coreUpdate.onProgress((p) => send("core:progress", p));
     registerIpc();
@@ -306,10 +382,12 @@ if (!gotLock) {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
     setTimeout(() => {
+      if (guardRestart()) return;
       coreUpdate.autoCheck().catch(() => {});
     }, 3500);
-    setInterval(() => {
+    autoCoreTimer = setInterval(() => {
       try {
+        if (guardRestart()) return;
         if (settings.load().autoCoreUpdate !== false) coreUpdate.autoCheck().catch(() => {});
       } catch {
 
@@ -319,14 +397,13 @@ if (!gotLock) {
 }
 
 app.on("window-all-closed", () => {
+  if (coreUpdate.isRestarting()) return;
   if (process.platform !== "darwin") app.quit();
 });
 
 app.on("before-quit", () => {
-  try {
-    const b = win && win.getBounds();
-    if (b) settings.save({ lastWindow: b });
-  } catch {
-
-  }
+  quitting = true;
+  stopBackground();
+  shutdownChildren();
+  saveWindowBounds();
 });

@@ -33,7 +33,7 @@
 
   <main class="stage" id="stage">
 
-                                                                 
+
     <section class="view active" data-view="home" id="view-home">
       <div class="hero">
         <div class="hero-copy">
@@ -89,7 +89,7 @@
         </aside>
       </div>
 
-                                              
+
       <section class="restore-panel" aria-labelledby="restoreTitle">
         <div class="restore-head">
           <div>
@@ -159,7 +159,7 @@
       <div class="app-grid" id="homeGrid"></div>
     </section>
 
-                                                                    
+
     <section class="view" data-view="catalog" id="view-catalog">
       <header class="page-head">
         <div>
@@ -200,7 +200,7 @@
       <nav class="pager" id="catPager" aria-label="Страницы каталога" data-i18n-aria="catalog.pagerAria"></nav>
     </section>
 
-                                                                        
+
     <section class="view" data-view="masked" id="view-masked">
       <div class="mask-shell">
         <header class="mask-head">
@@ -215,7 +215,7 @@
       </div>
     </section>
 
-                                                                      
+
     <section class="view" data-view="purchases" id="view-purchases">
       <header class="page-head">
         <div>
@@ -258,7 +258,7 @@
       <p class="fineprint" data-i18n="purchases.note">Список покупок синхронизируется с вашей учётной записью Apple ID.</p>
     </section>
 
-                                                                      
+
     <section class="view" data-view="downloads" id="view-downloads">
       <header class="page-head">
         <div>
@@ -296,7 +296,7 @@
       </div>
     </section>
 
-                                                                      
+
     <section class="view" data-view="ipa" id="view-ipa">
       <header class="page-head">
         <div>
@@ -329,7 +329,7 @@
       </div>
     </section>
 
-                                                                     
+
     <section class="view" data-view="settings" id="view-settings">
       <div class="settings-shell">
         <header class="settings-head">
@@ -495,7 +495,7 @@
 
         <div class="settings-foot">
           <img src="assets/app-icon.jpg" alt="" width="20" height="20">
-          <span id="footVersion">XOLIRX IPA 2.0.1</span>
+          <span id="footVersion">XOLIRX IPA 2.0.2</span>
           <i></i>
           <span id="footPlatform">Electron · Windows x64</span>
           <i></i>
@@ -506,7 +506,7 @@
 
   </main>
 
-                                                                      
+
   <nav class="dock" id="dock" aria-label="Разделы приложения" data-i18n-aria="dock.label">
     <span class="dock-wave" id="dockWave" aria-hidden="true"></span>
 
@@ -561,8 +561,6 @@
     </button>
   </nav>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
   <div class="modal" id="modal" hidden>
     <div class="modal-backdrop" data-modal-close></div>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalName" tabindex="-1">
@@ -577,6 +575,7 @@
           <div class="modal-pills">
             <span class="pill pill-teal modal-genre" id="modalGenre"></span>
             <span class="pill modal-tag" id="modalTag" hidden></span>
+            <span class="own-pill" id="modalOwn"></span>
           </div>
         </div>
       </div>
@@ -602,7 +601,7 @@
     </div>
   </div>
 
-                                        
+
   <div class="modal" id="restoreModal" hidden>
     <div class="modal-backdrop" data-restore-close></div>
     <div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-labelledby="restoreModalTitle" tabindex="-1">
@@ -613,7 +612,7 @@
     </div>
   </div>
 
-                               
+
   <div class="modal" id="loginModal" hidden>
     <div class="modal-backdrop" data-login-close></div>
     <div class="modal-card login-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle" tabindex="-1">
@@ -683,7 +682,7 @@
     </div>
   </div>
 
-                                 
+
   <div class="modal" id="accountModal" hidden>
     <div class="modal-backdrop" data-account-close></div>
     <div class="modal-card login-card" role="dialog" aria-modal="true" aria-labelledby="accountTitle" tabindex="-1">
@@ -716,6 +715,17 @@
     </div>
   </div>
 
+</div>
+
+<div class="toast-stack" id="toastStack" role="region" aria-live="polite" aria-label="Уведомления" data-i18n-aria="toast.region"></div>
+
+<div class="update-lock" id="updateLock" hidden role="alertdialog" aria-modal="true" aria-labelledby="updateLockTitle">
+  <div class="update-lock-card">
+    <span class="update-lock-spin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg></span>
+    <div class="update-lock-eyebrow" data-i18n="core.restartEyebrow">Обновление IPA_Downloader</div>
+    <h2 id="updateLockTitle" data-i18n="core.restartTitle">Перезапуск приложения…</h2>
+    <p id="updateLockText" data-i18n="core.restartSub">Новая версия ядра установлена. Приложение автоматически перезапустится, чтобы применить обновление.</p>
+  </div>
 </div>
 
 <script src="data.js"></script>

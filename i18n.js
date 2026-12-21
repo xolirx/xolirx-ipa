@@ -1,4 +1,4 @@
-                                                                      
+
 window.I18N = {
   ru: {
     "status.updated": "Каталог обновлён",
@@ -60,7 +60,7 @@ window.I18N = {
     "purchases.colApp": "Приложение",
     "purchases.colVersion": "Версия",
     "purchases.colStatus": "Статус",
-    "purchases.statusLib": "В библиотеке",
+    "purchases.statusLib": "Есть в покупках",
     "purchases.statusHidden": "Скрыто",
     "purchases.statusMask": "Скрыто в App Store",
     "purchases.maskSub": "в App Store: «{store}»",
@@ -356,7 +356,7 @@ window.I18N = {
     "purchases.colApp": "App",
     "purchases.colVersion": "Version",
     "purchases.colStatus": "Status",
-    "purchases.statusLib": "In library",
+    "purchases.statusLib": "In purchases",
     "purchases.statusHidden": "Hidden",
     "purchases.statusMask": "Hidden in App Store",
     "purchases.maskSub": "on the App Store as “{store}”",
@@ -441,8 +441,8 @@ window.I18N = {
     "restore.brandListTitle": "App Store cards",
     "restore.maskTag": "mask",
     "restore.originalTag": "original · delisted",
-    "restore.owned": "in purchases",
-    "restore.notOwned": "not purchased",
+    "restore.owned": "In purchases",
+    "restore.notOwned": "Not purchased",
     "restore.actionRestore": "Restore",
     "restore.actionDownload": "Download",
     "restore.allTitle": "Brands & masks",
@@ -595,7 +595,7 @@ window.I18N = {
 };
 
 
-                                               
+
 (function () {
   const I = window.I18N;
   if (!I) return;
@@ -778,7 +778,7 @@ window.I18N = {
 })();
 
 
-                                                        
+
 (function () {
   const I = window.I18N;
   if (!I) return;
@@ -791,23 +791,23 @@ window.I18N = {
     "toast.settingsError": "Не удалось сохранить настройку: {error}",
     "toast.downloadFailedGeneric": "Загрузка не удалась. Проверьте Apple ID и историю покупок.",
     "settings.coreTitle": "Ядро IPA_Downloader",
-    "settings.coreSub": "Проверяем обновления ядра в фоне. Новый релиз применится после перезапуска приложения.",
+    "settings.coreSub": "Проверяем обновления ядра в фоне. Новый релиз применится автоматически после перезапуска приложения.",
     "settings.coreCheck": "Проверить",
     "settings.coreRestart": "Перезапустить",
     "settings.coreAutoTitle": "Автообновление ядра",
-    "settings.coreAutoSub": "Тихо скачивать свежий релиз IPA_Downloader с GitHub в фоне. Обновление применится после перезапуска.",
+    "settings.coreAutoSub": "Тихо скачивать свежий релиз IPA_Downloader с GitHub в фоне. После установки приложение автоматически перезапустится.",
     "core.statusIdle": "Текущее ядро v{current}. Проверка обновлений на GitHub идёт в фоне.",
     "core.statusChecking": "Проверяем релизы kda2495/IPA_Downloader…",
     "core.statusDownloading": "Скачиваем ядро v{version} в фоне · {percent}%",
     "core.statusExtracting": "Распаковываем ядро v{version}…",
-    "core.statusReady": "Ядро v{version} загружено. Перезапустите приложение, чтобы применить обновление.",
+    "core.statusReady": "Ядро v{version} загружено. Приложение автоматически перезапустится, чтобы применить обновление.",
     "core.statusUpToDate": "Установлена последняя версия ядра v{current}.",
     "core.statusError": "Не удалось обновить ядро: {error}",
     "core.checking": "Проверяем…",
     "core.updatingLabel": "Обновляем ядро…",
-    "core.readyLabel": "Ждёт перезапуска",
+    "core.readyLabel": "Перезапуск…",
     "core.check": "Проверить",
-    "core.toastReady": "Ядро IPA_Downloader v{version} готово · перезапустите приложение",
+    "core.toastReady": "Ядро IPA_Downloader v{version} готово · приложение перезапускается",
     "core.toastApplied": "Ядро IPA_Downloader обновлено до v{version}",
     "core.toastUpToDate": "Ядро IPA_Downloader v{current} — последняя версия",
     "core.toastError": "Ошибка обновления ядра: {error}",
@@ -822,7 +822,12 @@ window.I18N = {
     "login.back": "Изменить Apple ID или пароль",
     "login.note": "Пароль не сохраняется на компьютере. Сессия остаётся в ipatool до выхода из аккаунта.",
     "login.showPass": "Показать пароль",
-    "login.hidePass": "Скрыть пароль"
+    "login.hidePass": "Скрыть пароль",
+    "toast.close": "Закрыть уведомление",
+    "toast.region": "Уведомления",
+    "core.restartEyebrow": "Обновление IPA_Downloader",
+    "core.restartTitle": "Перезапуск приложения…",
+    "core.restartSub": "Новая версия ядра установлена. Приложение автоматически перезапустится, чтобы применить обновление."
   });
   Object.assign(I.en, {
     "device.connectShort": "Connect iPhone via USB",
@@ -833,23 +838,23 @@ window.I18N = {
     "toast.settingsError": "Could not save the setting: {error}",
     "toast.downloadFailedGeneric": "Download failed. Check your Apple ID and purchase history.",
     "settings.coreTitle": "IPA_Downloader core",
-    "settings.coreSub": "Checks for core updates in the background. A new release is applied after restarting the app.",
+    "settings.coreSub": "Checks for core updates in the background. A new release is applied automatically after the app restarts.",
     "settings.coreCheck": "Check",
     "settings.coreRestart": "Restart",
     "settings.coreAutoTitle": "Core auto-update",
-    "settings.coreAutoSub": "Quietly download the latest IPA_Downloader release from GitHub in the background. It applies after restart.",
+    "settings.coreAutoSub": "Quietly download the latest IPA_Downloader release from GitHub in the background. The app restarts automatically once it is staged.",
     "core.statusIdle": "Current core v{current}. Checking GitHub releases in the background.",
     "core.statusChecking": "Checking kda2495/IPA_Downloader releases…",
     "core.statusDownloading": "Downloading core v{version} in the background · {percent}%",
     "core.statusExtracting": "Extracting core v{version}…",
-    "core.statusReady": "Core v{version} is ready. Restart the app to apply the update.",
+    "core.statusReady": "Core v{version} is ready. The app will restart automatically to apply the update.",
     "core.statusUpToDate": "The latest core v{current} is installed.",
     "core.statusError": "Could not update the core: {error}",
     "core.checking": "Checking…",
     "core.updatingLabel": "Updating core…",
-    "core.readyLabel": "Restart pending",
+    "core.readyLabel": "Restarting…",
     "core.check": "Check",
-    "core.toastReady": "IPA_Downloader core v{version} is ready · restart the app",
+    "core.toastReady": "IPA_Downloader core v{version} is ready · restarting the app",
     "core.toastApplied": "IPA_Downloader core updated to v{version}",
     "core.toastUpToDate": "IPA_Downloader core v{current} is up to date",
     "core.toastError": "Core update error: {error}",
@@ -864,6 +869,11 @@ window.I18N = {
     "login.back": "Change Apple ID or password",
     "login.note": "Password is not stored on this computer. The session stays in ipatool until you sign out.",
     "login.showPass": "Show password",
-    "login.hidePass": "Hide password"
+    "login.hidePass": "Hide password",
+    "toast.close": "Dismiss notification",
+    "toast.region": "Notifications",
+    "core.restartEyebrow": "IPA_Downloader update",
+    "core.restartTitle": "Restarting the app…",
+    "core.restartSub": "The new core version is installed. The app will restart automatically to apply the update."
   });
 })();

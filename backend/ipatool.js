@@ -1,7 +1,7 @@
 const { spawn } = require("child_process");
 const path = require("path");
 const { ipatool, exists } = require("./paths");
-const { run, clean } = require("./proc");
+const { run, track, killTree, clean } = require("./proc");
 const log = require("./logger");
 
 const alive = new Map();
@@ -194,7 +194,7 @@ function downloadStream(opts, onLine) {
 
     let child;
     try {
-      child = spawn(exe, args, { windowsHide: true, cwd: opts.cwd || path.dirname(opts.output || exe) });
+      child = track(spawn(exe, args, { windowsHide: true, cwd: opts.cwd || path.dirname(opts.output || exe) }));
     } catch (e) {
       resolve({ ok: false, error: String(e && e.message ? e.message : e) });
       return;
@@ -225,18 +225,33 @@ function downloadStream(opts, onLine) {
 function cancel(jobId) {
   const child = alive.get(String(jobId));
   if (!child) return false;
+  alive.delete(String(jobId));
+  try {
+    if (child.pid) killTree(child.pid, true);
+  } catch {
+
+  }
   try {
     child.kill();
   } catch {
 
   }
-  try {
-    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
-  } catch {
-
-  }
-  alive.delete(String(jobId));
   return true;
+}
+
+function cancelAll() {
+  let count = 0;
+  for (const [jobId, child] of Array.from(alive.entries())) {
+    alive.delete(jobId);
+    try {
+      if (child && child.pid) killTree(child.pid, true);
+      if (child) child.kill();
+      count += 1;
+    } catch {
+
+    }
+  }
+  return count;
 }
 
 module.exports = {
@@ -251,6 +266,7 @@ module.exports = {
   versionsWithMeta,
   downloadStream,
   cancel,
+  cancelAll,
   parseJson,
   kv
 };

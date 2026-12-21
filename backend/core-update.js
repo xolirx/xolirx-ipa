@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
 const paths = require("./paths");
+const proc = require("./proc");
 
 const REPO = "kda2495/IPA_Downloader";
 const RELEASES_API = `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -15,6 +16,10 @@ const listeners = { state: new Set(), progress: new Set() };
 let initialized = false;
 let busyPromise = null;
 let activeRoot = "";
+let relaunching = false;
+let relaunchTimer = 0;
+let activeAbort = null;
+let beforeRelaunch = null;
 
 const state = {
   phase: "idle",
@@ -302,7 +307,16 @@ function init() {
   state.checkedAt = 0;
   cleanupVersions([state.current.dir, state.pending && state.pending.dir]);
   initialized = true;
+  if (state.pending && state.phase === "ready") scheduleForcedRelaunch(1200);
   return getState();
+}
+
+function isRestarting() {
+  return relaunching || !!relaunchTimer;
+}
+
+function setBeforeRelaunch(fn) {
+  beforeRelaunch = typeof fn === "function" ? fn : null;
 }
 
 function getState() {
@@ -320,6 +334,7 @@ function getState() {
     checkedAt: state.checkedAt,
     updatedAt: state.updatedAt,
     appliedVersion: state.appliedVersion,
+    restarting: isRestarting(),
     auto,
     busy: !!busyPromise,
     repo: REPO,
@@ -420,12 +435,13 @@ function runTar(args, timeout = 300000) {
     let stderr = "";
     let child;
     try {
-      child = spawn(tarPath(), args, { windowsHide: true });
+      child = proc.track(spawn(tarPath(), args, { windowsHide: true }));
     } catch (e) {
       reject(e);
       return;
     }
     const timer = setTimeout(() => {
+      try { if (child.pid) proc.killTree(child.pid, true); } catch { }
       try { child.kill(); } catch { }
       reject(new Error("Распаковка архива заняла слишком много времени"));
     }, timeout);
@@ -490,11 +506,15 @@ async function downloadAndStage(rel, finalDir) {
   emitState();
 
   let fd = -1;
+  const ctrl = new AbortController();
+  activeAbort = ctrl;
   try {
     const res = await net.fetch(rel.assetUrl, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/octet-stream" },
-      cache: "no-store"
+      cache: "no-store",
+      signal: ctrl.signal
     });
+    if (relaunching) throw new Error("Обновление применяется при перезапуске");
     if (!res || !res.ok) throw new Error(`GitHub вернул ${res ? res.status : "пустой ответ"}`);
     const total = Number((res.headers && res.headers.get && res.headers.get("content-length")) || rel.size || 0);
     state.total = total > 0 ? total : state.total;
@@ -503,6 +523,7 @@ async function downloadAndStage(rel, finalDir) {
     let lastEmit = 0;
     const push = (buf) => {
       if (!buf || !buf.length) return;
+      if (relaunching) throw new Error("Обновление применяется при перезапуске");
       fs.writeSync(fd, buf, 0, buf.length);
       loaded += buf.length;
       state.loaded = loaded;
@@ -517,6 +538,7 @@ async function downloadAndStage(rel, finalDir) {
     if (res.body && typeof res.body.getReader === "function") {
       const reader = res.body.getReader();
       for (;;) {
+        if (relaunching) throw new Error("Обновление применяется при перезапуске");
         const chunk = await reader.read();
         if (chunk.done) break;
         push(Buffer.from(chunk.value));
@@ -526,6 +548,7 @@ async function downloadAndStage(rel, finalDir) {
     }
     fs.closeSync(fd);
     fd = -1;
+    if (relaunching) throw new Error("Обновление применяется при перезапуске");
     state.loaded = loaded;
     if (loaded < 1024) throw new Error("Загруженный архив слишком мал");
     const head = Buffer.alloc(2);
@@ -539,6 +562,7 @@ async function downloadAndStage(rel, finalDir) {
     state.progress = 100;
     emitState();
     logLine(`extracting ${rel.version} (${loaded} bytes)`);
+    if (relaunching) throw new Error("Обновление применяется при перезапуске");
     await extractZip(zipFile, finalDir);
     const pendingDir = path.relative(coreRoot(), finalDir).replace(/\\/g, "/");
     const sizeOnDisk = Number(rel.size) || loaded;
@@ -566,10 +590,13 @@ async function downloadAndStage(rel, finalDir) {
     cleanupDownloadZip(rel.version);
     rmrf(finalDir);
     throw e;
+  } finally {
+    if (activeAbort === ctrl) activeAbort = null;
   }
 }
 
 function checkNow() {
+  if (relaunching) return Promise.resolve(getState());
   if (busyPromise) return busyPromise;
   busyPromise = (async () => {
     state.error = "";
@@ -580,6 +607,7 @@ function checkNow() {
     try {
       const rel = await fetchLatest();
       if (initialized === false) init();
+      if (relaunching) return getState();
       state.latest = {
         version: rel.version,
         tag: rel.tag,
@@ -612,11 +640,14 @@ function checkNow() {
         state.phase = state.pending ? "ready" : "idle";
         if (state.pending) state.progress = 100;
       }
+      if (state.pending && state.phase === "ready") scheduleForcedRelaunch();
       return getState();
     } catch (e) {
-      state.phase = "error";
-      state.error = String(e && e.message ? e.message : e);
-      logLine("check failed: " + state.error);
+      if (!relaunching) {
+        state.phase = "error";
+        state.error = String(e && e.message ? e.message : e);
+        logLine("check failed: " + state.error);
+      }
       return getState();
     } finally {
       busyPromise = null;
@@ -628,20 +659,49 @@ function checkNow() {
 }
 
 function autoCheck() {
+  if (relaunching || relaunchTimer) return Promise.resolve(getState());
   if (settingsAuto() === false) return Promise.resolve(getState());
   return checkNow();
 }
 
+function scheduleForcedRelaunch(delay = 900) {
+  if (relaunching || relaunchTimer) return;
+  relaunchTimer = setTimeout(() => {
+    relaunchTimer = 0;
+    relaunch();
+  }, Math.max(200, Number(delay) || 900));
+  try { emitState(); } catch { }
+}
+
 function relaunch() {
   const { app } = require("electron");
+  if (relaunching) return { ok: true, restarting: true };
+  relaunching = true;
+  if (relaunchTimer) {
+    clearTimeout(relaunchTimer);
+    relaunchTimer = 0;
+  }
+  try { if (activeAbort) activeAbort.abort(); } catch { }
+  try { require("./ipatool").cancelAll(); } catch { }
+  try { require("./proc").killAll(); } catch { }
+  try { emitState(); } catch { }
   setImmediate(() => {
+    logLine("relaunching");
+    let scheduled = false;
     try {
       app.relaunch();
+      scheduled = true;
     } catch {
-
+      scheduled = false;
     }
-    app.exit(0);
+    try { if (beforeRelaunch) beforeRelaunch(); } catch { }
+    const shutdown = () => {
+      try { app.exit(0); } catch { try { process.exit(0); } catch { } }
+    };
+    if (scheduled) setTimeout(shutdown, 180);
+    else shutdown();
   });
+  return { ok: true, restarting: true };
 }
 
 module.exports = {
@@ -652,6 +712,8 @@ module.exports = {
   checkNow,
   autoCheck,
   relaunch,
+  isRestarting,
+  setBeforeRelaunch,
   onState,
   onProgress,
   _pure: {
@@ -662,6 +724,7 @@ module.exports = {
     findCoreBin,
     hasCoreBin,
     extractZip,
-    tarPath
+    tarPath,
+    scheduleForcedRelaunch
   }
 };

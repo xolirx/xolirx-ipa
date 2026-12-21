@@ -3,10 +3,21 @@
 
   const api = window.xolirx || null;
   const REAL = !!(api && api.auth && api.download && api.library);
-  document.addEventListener("error", (e) => {
-    const target = e.target;
+  const iconWrapOf = (target) => {
     const wrap = target && target.tagName === "IMG" ? target.parentElement : null;
-    if (wrap && (wrap.classList.contains("app-icon") || wrap.classList.contains("brand-ava"))) wrap.classList.add("is-fallback");
+    if (!wrap) return null;
+    return wrap.classList.contains("app-icon") || wrap.classList.contains("brand-ava") ? wrap : null;
+  };
+  document.addEventListener("error", (e) => {
+    const wrap = iconWrapOf(e.target);
+    if (wrap) wrap.classList.add("is-fallback");
+    if (e.target && e.target.tagName === "IMG" && e.target.dataset.iconKey) requestIcon(e.target.dataset.iconKey);
+  }, true);
+  document.addEventListener("load", (e) => {
+    const wrap = iconWrapOf(e.target);
+    if (!wrap) return;
+    wrap.classList.remove("is-fallback");
+    if (wrap.classList.contains("brand-ava")) wrap.classList.add("has-img");
   }, true);
   const SYNTH_APPS = new Map();
   const CATALOG_STORE_KEY = "xolirx.catalog.v1";
@@ -20,9 +31,9 @@
   };
   const errText = (e, n = 220) => trimText(e && e.message ? e.message : e, n) || "—";
 
-                                                                           
-                   
-                                                                              
+
+
+
   const APPS = window.PREVIEW_APPS || [];
   const SEED = window.PREVIEW_SEED || {};
   const RESTORE = window.PREVIEW_RESTORE || { stats: {}, groups: [] };
@@ -39,15 +50,292 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const escAttr = esc;
 
-                                                                           
-                                                                   
-                                                                              
+
+
+
   const RESTORE_BRAND_ICON_RULES = [
-    [/^Т-Банк(?:\s|$)/i, "assets/icons/brand-tbank.jpg"],
+    [/^Т-Банк(?:\s|$)|^Т-Бизнес|^Т-Инвестиции|^Т-Учебник/i, "assets/icons/brand-tbank.jpg"],
     [/^Сбер/i, "assets/icons/brand-sber.jpg"],
     [/^Альфа/i, "assets/icons/brand-alfa.jpg"],
-    [/^ВТБ(?:\s|$)/i, "assets/icons/brand-vtb.jpg"]
+    [/^ВТБ(?:\s|$)/i, "assets/icons/brand-vtb.jpg"],
+    [/^Совкомбанк/i, "assets/icons/brand-sovcom.png"],
+    [/^Газпромбанк/i, "assets/icons/brand-gazprom.png"],
+    [/^Россельхозбанк/i, "assets/icons/brand-rshb.png"],
+    [/^Почта Банк/i, "assets/icons/brand-pochta.png"],
+    [/^Ак Барс/i, "assets/icons/brand-akbars.png"],
+    [/^Банк ДОМ\.РФ/i, "assets/icons/brand-domrf.png"],
+    [/^ДОМ\.РФ(?:\s|$)/i, "assets/icons/brand-domrf.png"],
+    [/^Банк Русский Стандарт/i, "assets/icons/brand-rsb.png"],
+    [/^БКС/i, "assets/icons/brand-bcs.jpg"],
+    [/^МТС(?:\s|$)/i, "assets/icons/brand-mts.png"],
+    [/^Синара/i, "assets/icons/brand-sinara.png"],
+    [/^ЮMoney/i, "assets/icons/brand-yoomoney.png"],
+    [/^Банк Зенит/i, "assets/icons/brand-zenit.png"],
+    [/^Банк Санкт-Петербург/i, "assets/icons/brand-bspb.png"],
+    [/^Уралсиб/i, "assets/icons/brand-uralsib.png"],
+    [/^Локо-Банк/i, "assets/icons/brand-locko.png"],
+    [/^Точка Банк/i, "assets/icons/brand-tochka.png"],
+    [/^МКБ/i, "assets/icons/brand-mkb.png"],
+    [/^ПСБ/i, "assets/icons/brand-psb.png"],
+    [/^Рокетбанк/i, "assets/icons/brand-rocket.jpg"],
+    [/^Челябинвестбанк/i, "assets/icons/brand-chelinvest.png"],
+    [/^Датабанк/i, "assets/icons/brand-databank.png"],
+    [/^ББР/i, "assets/icons/brand-bbr.png"],
+    [/^Авито/i, "assets/icons/brand-avito.png"],
+    [/^Ozon/i, "assets/icons/brand-ozon.png"],
+    [/^ВКонтакте|^ВК(?:\s|$)/i, "assets/icons/brand-vk.png"],
+    [/^Rutube/i, "assets/icons/brand-rutube.png"],
+    [/^S7 Airlines/i, "assets/icons/brand-s7.png"],
+    [/^Макс(?:\s|$)/i, "assets/icons/brand-max.png"],
+    [/^Авиакомпания АЛРОСА/i, "assets/icons/brand-alrosa.png"],
+    [/^Квадратный метр/i, "assets/icons/brand-m2.png"],
+    [/^ПИК(?:\s|$)/i, "assets/icons/brand-pik.png"],
+    [/^Premier/i, "assets/icons/brand-premier.png"],
+    [/^Столото/i, "assets/icons/brand-stoloto.png"],
+    [/^Учи\.Ру/i, "assets/icons/brand-uchi.png"],
+    [/^Еаптека/i, "assets/icons/brand-eapteka.png"],
+    [/^Дом\.ру/i, "assets/icons/brand-domru.png"],
+    [/^ДомКлик/i, "assets/icons/brand-domclick.png"],
+    [/^Купер/i, "assets/icons/brand-kuper.png"],
+    [/^Карта Стрелка/i, "assets/icons/brand-strelka.png"],
+    [/^Единый ЦУПИС/i, "assets/icons/brand-1cupis.png"],
+    [/^Атол/i, "assets/icons/brand-atol.png"],
+    [/^Ингосстрах/i, "assets/icons/brand-ingos.png"],
+    [/^Yota/i, "assets/icons/brand-yota.png"],
+    [/^Au\.ru/i, "assets/icons/brand-au.png"],
+    [/^GigaChat/i, "assets/icons/brand-giga.png"],
+    [/^Лента/i, "assets/icons/brand-lenta.png"],
+    [/^Модульбанк/i, "assets/icons/brand-modul.png"],
+    [/^СОГАЗ/i, "assets/icons/brand-sogaz.png"],
+    [/^АЗС Teboil/i, "assets/icons/brand-teboil.png"],
+    [/^Utair/i, "assets/icons/brand-utair.png"],
+    [/^Финуслуги/i, "assets/icons/brand-finuslugi.png"]
   ];
+  const BRAND_DOMAIN_RULES = [
+    [/^Сбер/i, "sberbank.ru"],
+    [/^Т-Банк|^Т-Бизнес|^Т-Инвестиции|^Т-Учебник/i, "tbank.ru"],
+    [/^ВТБ/i, "vtb.ru"],
+    [/^Альфа/i, "alfabank.ru"],
+    [/^Совкомбанк/i, "sovcombank.ru"],
+    [/^Газпромбанк/i, "gazprombank.ru"],
+    [/^Россельхозбанк/i, "rshb.ru"],
+    [/^Почта Банк/i, "pochta.ru"],
+    [/^Ак Барс/i, "akbars.ru"],
+    [/^Банк ДОМ\.РФ/i, "domrfbank.ru"],
+    [/^ДОМ\.РФ(?:\s|$)/i, "domrf.ru"],
+    [/^Банк Русский Стандарт/i, "rsb.ru"],
+    [/^БКС/i, "bcs.ru"],
+    [/^МТС(?:\s|$)/i, "mts.ru"],
+    [/^Синара/i, "sinarabank.ru"],
+    [/^Финуслуги/i, "finuslugi.ru"],
+    [/^Цифра банк/i, "cifra-bank.ru"],
+    [/^ЮMoney/i, "yoomoney.ru"],
+    [/^Банк Зенит/i, "zenit.ru"],
+    [/^Банк Санкт-Петербург/i, "bspb.ru"],
+    [/^Бланк Банк/i, "blankbank.ru"],
+    [/^Датабанк/i, "databank.ru"],
+    [/^ДомКлик/i, "domclick.ru"],
+    [/^Локо-Банк/i, "lockobank.ru"],
+    [/^Металлинвестбанк/i, "metallinvestbank.ru"],
+    [/^МКБ/i, "mkb.ru"],
+    [/^Модульбанк/i, "modulbank.ru"],
+    [/^Новикомбанк/i, "novikom.ru"],
+    [/^ПСБ/i, "psbank.ru"],
+    [/^Рокетбанк/i, "rocketbank.ru"],
+    [/^Солид Банк/i, "solidbank.ru"],
+    [/^Сургутнефтегазбанк/i, "sngb.ru"],
+    [/^Точка Банк/i, "tochka.com"],
+    [/^Уралсиб/i, "uralsib.ru"],
+    [/^Челябинвестбанк/i, "chelinvest.ru"],
+    [/^ББР/i, "bbr.ru"],
+    [/^УБРиР/i, "ubrir.ru"],
+    [/^Авиакомпания АЛРОСА/i, "alrosa.aero"],
+    [/^Авито/i, "avito.ru"],
+    [/^АЗС Газпромнефть/i, "gazpromneft.ru"],
+    [/^АЗС Teboil/i, "teboil.ru"],
+    [/^Атол/i, "atol.ru"],
+    [/^ВКонтакте|^ВК(?:\s|$)/i, "vk.com"],
+    [/^Дом\.ру/i, "domru.ru"],
+    [/^Еаптека/i, "eapteka.ru"],
+    [/^Единый ЦУПИС/i, "1cupis.ru"],
+    [/^Ингосстрах/i, "ingos.ru"],
+    [/^Карта Стрелка/i, "strelkacard.ru"],
+    [/^Квадратный метр/i, "m2.ru"],
+    [/^Купер/i, "kuper.ru"],
+    [/^Лента/i, "lenta.com"],
+    [/^Макс(?:\s|$)/i, "max.ru"],
+    [/^Пенсионный Фонд/i, "pfr.gov.ru"],
+    [/^ПИК(?:\s|$)/i, "pik.ru"],
+    [/^Привет Мир/i, "privetmir.ru"],
+    [/^СОГАЗ/i, "sogaz.ru"],
+    [/^Столото/i, "stoloto.ru"],
+    [/^Учи\.Ру/i, "uchi.ru"],
+    [/^Au\.ru/i, "au.ru"],
+    [/^GigaChat/i, "gigachat.ru"],
+    [/^Google Keyboard/i, "google.com"],
+    [/^HippoparkingRu/i, "hippoparking.ru"],
+    [/^Ozon/i, "ozon.ru"],
+    [/^Premier/i, "premier.one"],
+    [/^Rutube/i, "rutube.ru"],
+    [/^S7 Airlines/i, "s7.ru"],
+    [/^Utair/i, "utair.ru"],
+    [/^Yota/i, "yota.ru"]
+  ];
+  const brandKeyOf = (name) => "b:" + String(name || "").trim().toLowerCase();
+  function appIconKey(app) {
+    if (app.brand || app.masked || app.delisted) return brandKeyOf(app.brand || app.name);
+    return "a:" + Number(app.id);
+  }
+  function domainsForNames(names) {
+    const out = [];
+    for (const raw of names) {
+      const s = String(raw || "").trim();
+      if (!s) continue;
+      for (const [re, domain] of BRAND_DOMAIN_RULES) {
+        if (re.test(s) && !out.includes(domain)) {
+          out.push(domain);
+          break;
+        }
+      }
+    }
+    return out.slice(0, 4);
+  }
+  function domainsForApp(app) {
+    return domainsForNames([app.brand, app.name, app.storeName, ...(app.aliases || [])]);
+  }
+  const ICON_CACHE = new Map();
+  const ICON_FAILED = new Set();
+  const ICON_BUSY = new Set();
+  const ICON_QUEUE = [];
+  const ICON_QUEUE_KEYS = new Set();
+  const ICON_CONCURRENCY = 2;
+  let ICON_ACTIVE = 0;
+  let ICON_PUMP_SCHEDULED = false;
+  function iconItemFor(key) {
+    const raw = String(key || "");
+    if (raw.startsWith("a:")) {
+      const id = Number(raw.slice(2));
+      const app = appById(id);
+      if (!app) return null;
+      return {
+        key: raw,
+        id,
+        name: app.name || "",
+        aliases: [app.brand, app.storeName, app.dev].filter(Boolean),
+        domains: domainsForApp(app)
+      };
+    }
+    if (raw.startsWith("b:")) {
+      const name = raw.slice(2).trim().toLowerCase();
+      const g = RESTORE_GROUPS.find((item) => String(item.brand || "").trim().toLowerCase() === name || brandKeyOf(item.title) === brandKeyOf(name));
+      if (!g) return null;
+      const masks = (g.masks || []).map((m) => m.store).filter(Boolean);
+      const aliases = [g.brand, g.title, ...(g.aliases || []), ...masks].filter(Boolean);
+      const oid = g.original && g.original.id ? Number(g.original.id) : (g.masks && g.masks[0] ? Number(g.masks[0].id) : 0);
+      return {
+        key: raw,
+        id: oid,
+        brand: g.brand || g.title || "",
+        name: g.title || g.brand || "",
+        storeName: masks[0] || "",
+        aliases,
+        domains: domainsForNames(aliases)
+      };
+    }
+    return null;
+  }
+  function scheduleIconPump() {
+    if (ICON_PUMP_SCHEDULED) return;
+    ICON_PUMP_SCHEDULED = true;
+    window.setTimeout(() => {
+      ICON_PUMP_SCHEDULED = false;
+      pumpIcons();
+    }, 30);
+  }
+  function requestIcon(key) {
+    if (!key || !api || !api.icons || typeof api.icons.resolve !== "function") return;
+    if (ICON_CACHE.has(key) || ICON_FAILED.has(key) || ICON_BUSY.has(key) || ICON_QUEUE_KEYS.has(key)) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const item = iconItemFor(key);
+    if (!item) return;
+    ICON_QUEUE.push(item);
+    ICON_QUEUE_KEYS.add(key);
+    scheduleIconPump();
+  }
+  function pumpIcons() {
+    while (ICON_ACTIVE < ICON_CONCURRENCY && ICON_QUEUE.length) {
+      const item = ICON_QUEUE.shift();
+      ICON_QUEUE_KEYS.delete(item.key);
+      if (!item.key || ICON_CACHE.has(item.key) || ICON_FAILED.has(item.key) || ICON_BUSY.has(item.key)) continue;
+      ICON_BUSY.add(item.key);
+      ICON_ACTIVE += 1;
+      Promise.resolve()
+        .then(() => api.icons.resolve(item))
+        .then((res) => {
+          if (res && res.ok && res.dataUrl && /^data:image\//i.test(res.dataUrl)) {
+            ICON_CACHE.set(item.key, res.dataUrl);
+            ICON_FAILED.delete(item.key);
+            applyIconData(item.key, res.dataUrl);
+          } else {
+            ICON_FAILED.add(item.key);
+          }
+        })
+        .catch(() => { ICON_FAILED.add(item.key); })
+        .finally(() => {
+          ICON_BUSY.delete(item.key);
+          ICON_ACTIVE = Math.max(0, ICON_ACTIVE - 1);
+          pumpIcons();
+        });
+    }
+  }
+  function applyIconData(key, dataUrl) {
+    if (!key || !dataUrl) return;
+    let nodes;
+    try { nodes = document.querySelectorAll("[data-icon-key]"); } catch { return; }
+    for (const el of nodes) {
+      if (el.dataset.iconKey !== key) continue;
+      try {
+        if (el.tagName === "IMG") {
+          const wrap = iconWrapOf(el);
+          if (wrap) wrap.classList.remove("is-fallback");
+          if (wrap && wrap.classList.contains("brand-ava")) wrap.classList.add("has-img");
+          if (el.getAttribute("src") !== dataUrl) el.src = dataUrl;
+          continue;
+        }
+        let img = el.querySelector("img");
+        if (!img) {
+          img = document.createElement("img");
+          img.alt = "";
+          img.loading = "lazy";
+          img.dataset.iconKey = key;
+          el.insertBefore(img, el.firstChild);
+        }
+        el.classList.remove("is-fallback");
+        if (el.classList.contains("brand-ava")) el.classList.add("has-img");
+        if (img.getAttribute("src") !== dataUrl) img.src = dataUrl;
+      } catch { }
+    }
+  }
+  function hydrateIcons(root) {
+    if (!root || !api || !api.icons) return;
+    let nodes;
+    try { nodes = root.querySelectorAll("[data-icon-key]"); } catch { return; }
+    for (const el of nodes) {
+      if (el.tagName === "IMG") {
+        const wrap = iconWrapOf(el);
+        if (wrap && wrap.classList.contains("is-fallback")) requestIcon(el.dataset.iconKey);
+        continue;
+      }
+      if (!el.classList.contains("app-icon") && !el.classList.contains("brand-ava")) continue;
+      const img = el.querySelector("img");
+      if (!img || el.classList.contains("is-fallback")) requestIcon(el.dataset.iconKey);
+    }
+  }
+  window.addEventListener("online", () => {
+    if (!api || !api.icons) return;
+    ICON_FAILED.clear();
+    hydrateIcons(document);
+  });
   function restoreBrandIcon(g) {
     if (!g) return "";
     if (g.icon) return g.icon;
@@ -93,6 +381,46 @@
     });
   });
 
+  function applyOwnership(ownedSet) {
+    const set = ownedSet instanceof Set ? ownedSet : new Set(Array.isArray(ownedSet) ? ownedSet : []);
+    const seen = new Set();
+    const mark = (app) => {
+      if (!app || seen.has(app)) return;
+      seen.add(app);
+      const owned = set.has(Number(app.id));
+      app.owned = owned;
+      if (!owned) app.primary = false;
+    };
+    APPS.forEach(mark);
+    RESTORE_BY_ID.forEach(mark);
+    SYNTH_APPS.forEach(mark);
+  }
+  function clearOwnership() {
+    applyOwnership(new Set());
+  }
+  function ownPillHTML(owned) {
+    const on = !!owned;
+    return `<span class="own-pill ${on ? "is-owned" : "is-missing"}"><i></i>${esc(t(on ? "restore.owned" : "restore.notOwned"))}</span>`;
+  }
+  function applyOwnPill(el, owned) {
+    if (!el) return;
+    const on = !!owned;
+    el.className = `own-pill ${on ? "is-owned" : "is-missing"}`;
+    el.innerHTML = `<i></i>${esc(t(on ? "restore.owned" : "restore.notOwned"))}`;
+  }
+  function refreshOwnershipUi() {
+    renderCatalog();
+    renderHomeGrid();
+    renderPurchases();
+    renderStats(false);
+    syncAppActions();
+    refreshMaskedView();
+    refreshOpenBrandModal();
+    if (state.modalAppId) {
+      populateModal(state.modalAppId);
+      updateModalButton();
+    }
+  }
   function upsertApp(data) {
     if (!data || !data.id) return null;
     const id = Number(data.id);
@@ -149,9 +477,9 @@
   };
   const GENRE_ORDER = ["Игры", "Соцсети", "Музыка", "Видео", "Покупки", "Работа", "Утилиты", "Навигация", "Финансы", "Обучение"];
 
-                                                                           
-                                    
-                                                                              
+
+
+
   const strokeSvg = (inner, width = 1.8) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 
@@ -165,9 +493,9 @@
     star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.6l2.55 5.2 5.75.84-4.16 4.05.98 5.72L12 16.7l-5.12 2.7.98-5.72L3.7 9.64l5.75-.84z"/></svg>'
   };
 
-                                                                           
-          
-                                                                              
+
+
+
   function readPrefs() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch { return {}; }
   }
@@ -195,6 +523,7 @@
     coreAuto: true,
     coreChecking: false,
     coreAppliedNotified: false,
+    restartLocked: false,
     view: "home",
     catalog: { q: "", genre: "all", sort: "popular", page: 1 },
     purchases: { q: "", filter: "all" },
@@ -227,9 +556,7 @@
   const PURCHASES = [];
 
   if (REAL) {
-                                                                                 
-                                                                             
-    RESTORE_BY_ID.forEach((a) => { a.owned = false; a.primary = false; });
+    clearOwnership();
   } else {
     (SEED.downloads || []).forEach((d) => {
       const app = appByName(d.name);
@@ -270,10 +597,20 @@
       if (app && app.masked) PURCHASES.push({ app, hidden: true });
     });
 
+    const seededOwned = new Set();
+    PURCHASES.forEach((p) => { if (p && p.app) seededOwned.add(Number(p.app.id)); });
+    const seedNames = new Set([...(SEED.purchases || []), ...(SEED.hidden || [])].map((n) => String(n || "").trim().toLowerCase()).filter(Boolean));
+    [...APPS, ...RESTORE_BY_ID.values(), ...SYNTH_APPS.values()].forEach((app) => {
+      if (!app) return;
+      const name = String(app.name || "").trim().toLowerCase();
+      if (seedNames.has(name)) seededOwned.add(Number(app.id));
+    });
+    applyOwnership(seededOwned);
+
     try {
       const saved = JSON.parse(localStorage.getItem(CATALOG_STORE_KEY) || "null");
       if (saved && Number(saved.lastCheckAt)) state.lastCheckAt = Number(saved.lastCheckAt);
-    } catch {              }
+    } catch { }
   }
 
   function savePrefs() {
@@ -283,18 +620,18 @@
         autoInstall: state.autoInstall, purchaseOnDownload: state.purchaseOnDownload,
         view: state.view
       }));
-    } catch {                                             }
+    } catch { }
   }
 
   function saveCatalogState() {
     try {
       localStorage.setItem(CATALOG_STORE_KEY, JSON.stringify({ lastCheckAt: state.lastCheckAt }));
-    } catch {              }
+    } catch { }
   }
 
-                                                                           
-                      
-                                                                              
+
+
+
   function t(key, vars) {
     const table = DICT[state.lang] || DICT.ru || {};
     let s = table[key];
@@ -320,19 +657,20 @@
 
   function iconHTML(app, size = "") {
     const cls = size ? `app-icon app-icon--${size}` : "app-icon";
+    const data = `data-icon-key="${escAttr(appIconKey(app))}"`;
     if (!app.icon) {
       const mono = String(app.mono || initialOf(app));
       const c1 = /^#[0-9a-f]{3,8}$/i.test(app.c1 || "") ? app.c1 : "#202b2d";
       const c2 = /^#[0-9a-f]{3,8}$/i.test(app.c2 || "") ? app.c2 : "#182022";
       const ink = /^#[0-9a-f]{3,8}$/i.test(app.ink || "") ? app.ink : "#ffffff";
-      return `<span class="${cls} is-fallback"><span class="fallback${mono.length > 1 ? " is-long" : ""}" style="background:linear-gradient(145deg, ${c1}, ${c2});color:${ink}">${esc(mono)}</span></span>`;
+      return `<span class="${cls} is-fallback" ${data}><span class="fallback${mono.length > 1 ? " is-long" : ""}" style="background:linear-gradient(145deg, ${c1}, ${c2});color:${ink}">${esc(mono)}</span></span>`;
     }
-    return `<span class="${cls}"><img src="${escAttr(app.icon)}" alt="" loading="lazy"><span class="fallback">${esc(initialOf(app))}</span></span>`;
+    return `<span class="${cls}" ${data}><img src="${escAttr(app.icon)}" alt="" loading="lazy" ${data}><span class="fallback">${esc(initialOf(app))}</span></span>`;
   }
 
-                                                                           
-                      
-                                                                              
+
+
+
   const downloadFor = (appId) => state.downloads.find((d) => d.appId === Number(appId));
 
   function dlMetaHTML(d) {
@@ -372,6 +710,7 @@
         <h3 class="app-name">${esc(app.name)}</h3>
         <div class="app-dev">${esc(app.dev)}</div>
         <div class="app-meta"><span class="star">${ICON.star}${fmtRating(app.rating)}</span><i></i><span>${esc(sizeLabel(app.size))}</span><i></i><span>v${esc(shortVer(app.ver))}</span></div>
+        <div class="app-status">${ownPillHTML(app.owned)}</div>
       </div>
       ${cardActionHTML(app)}
     </article>`;
@@ -401,9 +740,9 @@
     badge.style.display = active ? "inline-flex" : "none";
   }
 
-                                                                           
-            
-                                                                              
+
+
+
   function filteredCatalog() {
     const q = state.catalog.q.trim().toLowerCase();
     const genre = state.catalog.genre;
@@ -507,11 +846,12 @@
     if (clear) clear.hidden = !state.catalog.q;
     const meta = $("#catMeta");
     if (meta) meta.textContent = catMetaText();
+    hydrateIcons(grid);
   }
 
-                                                                           
-         
-                                                                              
+
+
+
   function renderHomeGrid() {
     const grid = $("#homeGrid");
     if (!grid) return;
@@ -520,6 +860,7 @@
       return app ? cardHTML(app, i) : "";
     }).join("");
     syncAppActions();
+    hydrateIcons(grid);
   }
 
   function statTargets() {
@@ -574,9 +915,9 @@
     statsRaf = requestAnimationFrame(step);
   }
 
-                                                                           
-              
-                                                                              
+
+
+
   function purchaseHay(p) {
     const a = p.app;
     return [a.name, a.dev, a.storeName || "", ...(a.aliases || []), genreLabel(a.genre), String(a.id)].join(" ").toLowerCase();
@@ -633,11 +974,12 @@
       list.innerHTML = items.map((p, i) => {
         const a = p.app;
         const masked = !!a.masked;
-        const status = masked
+        const extra = masked
           ? `<span class="pill pill-teal"><i></i>${esc(t("purchases.statusMask"))}</span>`
           : p.hidden
             ? `<span class="pill">${esc(t("purchases.statusHidden"))}</span>`
-            : `<span class="pill teal"><i></i>${esc(t("purchases.statusLib"))}</span>`;
+            : "";
+        const status = `<div class="status-stack">${ownPillHTML(true)}${extra}</div>`;
         const sub = masked
           ? `${esc(t("purchases.maskSub", { store: a.storeName }))} · ${esc(genreLabel(a.genre))}`
           : `${esc(a.dev)} · ${esc(genreLabel(a.genre))}`;
@@ -656,11 +998,12 @@
       }).join("");
     }
     renderPurchasesBusy();
+    hydrateIcons(list);
   }
 
-                                                                           
-              
-                                                                              
+
+
+
   function dlRowHTML(d, i) {
     const app = appById(d.appId);
     if (!app) return "";
@@ -708,6 +1051,7 @@
       list.innerHTML = sorted.map((d, i) => dlRowHTML(d, i)).join("");
     }
     updateDockBadge();
+    hydrateIcons(list);
   }
 
   function tickDownloads() {
@@ -721,7 +1065,7 @@
         d.status = "done";
         completed = true;
         const app = appById(d.appId);
-        if (app) toast(app.masked ? t("toast.restoreDone", { name: app.name }) : t("toast.downloadDone", { name: app.name }));
+        if (app) toast(app.masked ? t("toast.restoreDone", { name: app.name }) : t("toast.downloadDone", { name: app.name }), "success");
       }
     }
     if (completed) {
@@ -743,9 +1087,9 @@
     }
   }
 
-                                                                           
-              
-                                                                              
+
+
+
   function ipaActionHTML(f, app) {
     if (f.installed) return `<span class="pill teal">${ICON.check}${esc(t("ipa.installed"))}</span>`;
     if (f.installing) {
@@ -781,11 +1125,12 @@
         <div class="row-action">${ipaActionHTML(f, app)}</div>
       </div>`;
     }).join("");
+    hydrateIcons(list);
   }
 
-                                                                           
-                                      
-                                                                              
+
+
+
   function applyInitialScale() {
     const z = state.scale / 100;
     document.documentElement.style.zoom = String(z);
@@ -829,9 +1174,9 @@
     }
   }
 
-                                                                           
-                                        
-                                                                              
+
+
+
   function applyI18n() {
     document.documentElement.lang = state.lang;
     $$("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
@@ -936,20 +1281,96 @@
     $$("#setScale button").forEach((b) => b.classList.toggle("active", Number(b.dataset.scale) === val));
     requestAnimationFrame(positionWave);
     window.setTimeout(positionWave, 80);
-    if (!opts.silent) toast(t("toast.scale", { n: val }));
+    if (!opts.silent) toast(t("toast.scale", { n: val }), "info");
   }
 
-                                                                           
-                                     
-                                                                              
-  let toastTimer = 0;
-  function toast(msg) {
-    const el = $("#toast");
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add("show");
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => el.classList.remove("show"), 2400);
+
+
+
+  const TOAST_MAX = 5;
+  const TOAST_ICON = {
+    success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>',
+    warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6 2.8 19.4h18.4L12 3.6Z"/><path d="M12 9.6v4.1"/><circle cx="12" cy="16.4" r=".7" fill="currentColor" stroke="none"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".7" fill="currentColor" stroke="none"/></svg>'
+  };
+  const TOAST_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  const TOAST_DURATION = { success: 3800, info: 4000, warning: 4800, error: 5600 };
+  const activeToasts = new Set();
+  function toast(msg, type = "info", opts = {}) {
+    const stack = $("#toastStack");
+    if (!stack) return null;
+    const text = trimText(msg == null ? "" : String(msg), 640);
+    if (!text) return null;
+    const kind = TOAST_ICON[type] ? type : "info";
+    while (activeToasts.size >= TOAST_MAX) {
+      const first = activeToasts.values().next().value;
+      if (!first || typeof first._close !== "function") { activeToasts.delete(first); break; }
+      first._close(true);
+    }
+    const el = document.createElement("div");
+    el.className = `toast-banner toast-banner--${kind}`;
+    el.setAttribute("role", kind === "error" ? "alert" : "status");
+    el.innerHTML = `<span class="toast-ico" aria-hidden="true">${TOAST_ICON[kind]}</span><div class="toast-msg"></div><button class="toast-close" type="button" data-i18n-aria="toast.close" aria-label="${escAttr(t("toast.close"))}">${TOAST_CLOSE}</button>`;
+    const msgEl = el.querySelector(".toast-msg");
+    if (msgEl) msgEl.textContent = text;
+    stack.appendChild(el);
+    activeToasts.add(el);
+    let timer = 0;
+    let remaining = Number(opts.duration) > 0 ? Number(opts.duration) : (TOAST_DURATION[kind] || 4000);
+    let startedAt = 0;
+    let closed = false;
+    const clearTimer = () => {
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+      }
+    };
+    const removeNow = () => {
+      try { el.remove(); } catch { }
+    };
+    const close = (instant = false) => {
+      if (closed) return;
+      closed = true;
+      clearTimer();
+      activeToasts.delete(el);
+      if (instant) {
+        removeNow();
+        return;
+      }
+      el.classList.remove("is-in");
+      el.classList.add("is-out");
+      window.setTimeout(removeNow, 380);
+    };
+    el._close = close;
+    const schedule = (ms) => {
+      if (closed) return;
+      clearTimer();
+      startedAt = Date.now();
+      timer = window.setTimeout(() => {
+        timer = 0;
+        close();
+      }, Math.max(600, ms));
+    };
+    const closeBtn = el.querySelector(".toast-close");
+    if (closeBtn) closeBtn.addEventListener("click", () => close());
+    el.addEventListener("mouseenter", () => {
+      if (closed || !timer) return;
+      remaining -= Date.now() - startedAt;
+      if (remaining < 900) remaining = 900;
+      clearTimer();
+    });
+    el.addEventListener("mouseleave", () => {
+      if (closed) return;
+      schedule(remaining);
+    });
+    if (!opts.sticky) schedule(remaining);
+    const reveal = () => {
+      if (!closed) el.classList.add("is-in");
+    };
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(() => window.requestAnimationFrame(reveal));
+    else window.setTimeout(reveal, 20);
+    return el;
   }
 
   async function copyText(text) {
@@ -958,7 +1379,7 @@
         await navigator.clipboard.writeText(text);
         return true;
       }
-    } catch {                       }
+    } catch { }
     try {
       const ta = document.createElement("textarea");
       ta.value = text;
@@ -973,6 +1394,7 @@
   }
 
   function runCatalogCheck() {
+    if (state.restartLocked) return Promise.resolve(false);
     if (state.checkPromise) return state.checkPromise;
     state.refreshing = true;
     setStatusBusy(true);
@@ -987,7 +1409,7 @@
       const meta = $("#catMeta");
       if (meta) meta.textContent = catMetaText();
       renderSettingsState();
-      if (ok) toast(t("toast.catalogUpdated", { n: n != null ? n : APPS.length }));
+      if (ok) toast(t("toast.catalogUpdated", { n: n != null ? n : APPS.length }), "success");
     };
     if (REAL) {
       state.checkPromise = (async () => {
@@ -1015,7 +1437,7 @@
           finish(true, APPS.length);
         } else {
           finish(false);
-          toast(t("toast.catalogError", { error: trimText(error || "network error", 160) }));
+          toast(t("toast.catalogError", { error: trimText(error || "network error", 160) }), "error");
         }
         return ok;
       })();
@@ -1051,7 +1473,7 @@
     switchView("catalog");
     if (focusSearch && cat) {
       cat.focus({ preventScroll: true });
-      try { cat.setSelectionRange(q.length, q.length); } catch {            }
+      try { cat.setSelectionRange(q.length, q.length); } catch { }
     }
   }
 
@@ -1066,9 +1488,9 @@
     requestAnimationFrame(positionWave);
   }
 
-                                                                           
-                   
-                                                                              
+
+
+
   function renderView(name) {
     if (name === "home") {
       renderHomeGrid();
@@ -1094,7 +1516,7 @@
     $$(".view").forEach((v) => v.classList.toggle("active", v.dataset.view === name));
     $$(".dock-item").forEach((b) => b.classList.toggle("active", b.dataset.nav === name));
     if (!opts.keepHash) {
-      try { history.replaceState(null, "", `#${name}`); } catch {                    }
+      try { history.replaceState(null, "", `#${name}`); } catch { }
     }
     renderView(name);
     savePrefs();
@@ -1104,20 +1526,32 @@
     window.setTimeout(positionWave, 130);
   }
 
-                                                                           
-          
-                                                                              
+
+
+
   function populateModal(appId) {
     const app = appById(appId);
     if (!app) return;
     const wrap = $("#modalIconWrap");
     const img = $("#modalIcon");
+    const iconKey = appIconKey(app);
+    wrap.dataset.iconKey = iconKey;
     wrap.classList.remove("is-fallback");
-    img.onerror = () => wrap.classList.add("is-fallback");
-    img.src = app.icon;
+    img.onerror = () => {
+      wrap.classList.add("is-fallback");
+      requestIcon(iconKey);
+    };
+    img.dataset.iconKey = iconKey;
+    if (app.icon) img.src = app.icon;
+    else {
+      img.removeAttribute("src");
+      wrap.classList.add("is-fallback");
+      requestIcon(iconKey);
+    }
     img.alt = app.name;
     $("#modalInitial").textContent = initialOf(app);
     $("#modalName").textContent = app.name;
+    applyOwnPill($("#modalOwn"), app.owned);
     const masked = !!app.masked;
     $("#modalDev").textContent = masked ? t("restore.modalDev", { store: app.storeName }) : app.dev;
     $("#modalGenre").textContent = genreLabel(app.genre);
@@ -1191,15 +1625,16 @@
     state.versionsBusy = false;
     state.versionsError = "";
     if (state.lastFocus && document.contains(state.lastFocus)) {
-      try { state.lastFocus.focus({ preventScroll: true }); } catch {            }
+      try { state.lastFocus.focus({ preventScroll: true }); } catch { }
     }
     state.lastFocus = null;
   }
 
-                                                                           
-                     
-                                                                              
+
+
+
   function startDownload(appId, opts = {}) {
+    if (state.restartLocked) return null;
     const app = appById(appId);
     if (!app) return null;
     const existing = downloadFor(appId);
@@ -1217,7 +1652,7 @@
       installed: false
     };
     state.downloads.unshift(dl);
-    toast(app.masked ? t("toast.restoreStarted", { store: app.storeName }) : t("toast.downloadStarted", { name: app.name }));
+    toast(app.masked ? t("toast.restoreStarted", { store: app.storeName }) : t("toast.downloadStarted", { name: app.name }), "info");
     syncAppActions();
     updateDockBadge();
     switchView("downloads");
@@ -1235,9 +1670,9 @@
     else startDownload(appId);
   }
 
-                                                                           
-                                           
-                                                                              
+
+
+
   const RESTORE_EXTRA_ALIASES = {
     "t-bank": "Т-Банк", "tbank": "Т-Банк", "tinkoff": "Т-Банк",
     "sber": "СберБанк Онлайн", "sberbank": "СберБанк Онлайн", "sber bank": "СберБанк Онлайн", "sberbank online": "СберБанк Онлайн",
@@ -1264,11 +1699,12 @@
     const ink = /^#[0-9a-f]{3,8}$/i.test(g.ink || "") ? g.ink : "#ffffff";
     const cls = `brand-ava${size ? " brand-ava--" + size : ""}${mono.length > 1 ? " is-long" : ""}`;
     const style = `background:linear-gradient(145deg, ${c1}, ${c2});color:${ink}`;
+    const data = `data-icon-key="${escAttr(brandKeyOf(g.brand || g.title))}"`;
     const icon = g.icon || restoreBrandIcon(g);
     if (icon) {
-      return `<span class="${cls} has-img" style="${style}" aria-hidden="true"><img src="${escAttr(icon)}" alt="" loading="lazy"><span class="brand-ava-mono">${esc(mono)}</span></span>`;
+      return `<span class="${cls} has-img" style="${style}" ${data} aria-hidden="true"><img src="${escAttr(icon)}" alt="" loading="lazy" ${data}><span class="brand-ava-mono">${esc(mono)}</span></span>`;
     }
-    return `<span class="${cls}" style="${style}" aria-hidden="true">${esc(mono)}</span>`;
+    return `<span class="${cls}" style="${style}" ${data} aria-hidden="true"><span class="brand-ava-mono">${esc(mono)}</span></span>`;
   }
 
   function brandItems(g) {
@@ -1303,16 +1739,15 @@
       ? `<span class="r-tag">${esc(t("restore.maskTag"))}</span>`
       : `<span class="r-tag r-tag--muted">${esc(t("restore.originalTag"))}</span>`;
     const name = a.masked ? `«${esc(a.storeName)}»` : esc(a.name);
-    const status = a.owned ? t("restore.owned") : t("restore.notOwned");
-    const ver = a.ver ? `v${esc(a.ver)}` : "";
-    const meta = [`ID ${esc(String(a.id))}`, ver, esc(sizeLabel(a.size)), esc(status)].filter(Boolean).join(" · ");
+    const ver = a.ver ? `<span>v${esc(a.ver)}</span>` : "";
+    const meta = `${ownPillHTML(a.owned)}<span>ID ${esc(String(a.id))}</span>${ver}<span>${esc(sizeLabel(a.size))}</span>`;
     const label = a.owned ? t("restore.actionRestore") : t("restore.actionDownload");
     const cls = a.owned ? "btn-soft" : "btn-ghost";
     return `<div class="r-row" role="button" tabindex="0" data-mask-open="${a.id}">
       ${iconHTML(a, "sm")}
       <div class="r-main">
         <div class="r-name">${name}${tag}</div>
-        <div class="r-meta">${meta}</div>
+        <div class="r-meta r-meta--row">${meta}</div>
       </div>
       <button class="btn ${cls} btn-sm r-action" type="button" data-mask-dl="${a.id}">${ICON.download}<span>${esc(label)}</span></button>
     </div>`;
@@ -1375,8 +1810,8 @@
     }
     if (r.type === "brand") { openBrandModal(r.group.brand); return r; }
     if (r.type === "brands") { openBrandPicker(r.groups, value); return r; }
-    if (r.type === "unknown-id") { toast(t("toast.idNotFound", { id: r.id })); return r; }
-    toast(t("toast.notFound"));
+    if (r.type === "unknown-id") { toast(t("toast.idNotFound", { id: r.id }), "warning"); return r; }
+    toast(t("toast.notFound"), "warning");
     return r;
   }
 
@@ -1393,6 +1828,7 @@
       document.body.classList.add("modal-open");
     }
     body.innerHTML = html;
+    hydrateIcons(body);
     const card = modal.querySelector(".modal-card");
     if (card) card.scrollTop = 0;
     cancelAnimationFrame(restoreModalRaf);
@@ -1407,7 +1843,7 @@
     const appModal = $("#modal");
     if (!appModal || appModal.hidden) syncBodyModalClass();
     if (restoreLastFocus && document.contains(restoreLastFocus)) {
-      try { restoreLastFocus.focus({ preventScroll: true }); } catch {            }
+      try { restoreLastFocus.focus({ preventScroll: true }); } catch { }
     }
     restoreLastFocus = null;
   }
@@ -1496,7 +1932,7 @@
     const input = $("#brandsSearch");
     if (input) {
       input.addEventListener("input", () => renderAllBrands(input.value));
-      requestAnimationFrame(() => { try { input.focus({ preventScroll: true }); } catch {            } });
+      requestAnimationFrame(() => { try { input.focus({ preventScroll: true }); } catch { } });
     }
   }
 
@@ -1507,9 +1943,9 @@
     if (count) count.textContent = String(RESTORE_STATS.brands);
   }
 
-                                                                           
-                                                         
-                                                                              
+
+
+
   const MASKED_PAGE = 12;
   const MASKED_COMM_BRANDS = ["ВКонтакте", "ВК Мессенджер", "ВК Знакомства", "Ozon Chat", "Макс", "Привет Мир"];
   const STORE_COMM_GENRES = ["Соцсети"];
@@ -1873,6 +2309,7 @@
           <h3 class="app-name">${esc(app.name)}</h3>
           <div class="app-dev">${esc(isMask ? t("masked.cardMask", { store: app.storeName }) : t("masked.cardOriginal"))}</div>
           <div class="app-meta"><span class="star">${ICON.star}${fmtRating(app.rating)}</span><i></i><span>${esc(sizeLabel(app.size))}</span><i></i><span>v${esc(shortVer(app.ver))}</span></div>
+          <div class="app-status">${ownPillHTML(app.owned)}</div>
         </div>
         ${cardActionHTML(app)}
       </article>`;
@@ -1883,6 +2320,7 @@
         <h3 class="app-name">${esc(app.name)}</h3>
         <div class="app-dev">${esc(app.dev)}</div>
         <div class="app-meta"><span class="star">${ICON.star}${fmtRating(app.rating)}</span><i></i><span>${esc(sizeLabel(app.size))}</span><i></i><span>v${esc(shortVer(app.ver))}</span></div>
+        <div class="app-status">${ownPillHTML(app.owned)}</div>
       </div>
       ${cardActionHTML(app)}
     </article>`;
@@ -1951,6 +2389,7 @@
     else if (m.step === 2) body.innerHTML = maskedScopeHTML();
     else if (m.step === 3) body.innerHTML = maskedAnalysisHTML();
     else body.innerHTML = maskedResultsHTML();
+    hydrateIcons(body);
     if (m.step === 2) {
       const input = $("#maskQuery");
       if (input) input.value = m.scope && m.scope.kind === "query" ? m.scope.query : (m.input || "");
@@ -1958,7 +2397,7 @@
     if (m.step === 3) paintMaskedAnalysis();
     if (focusStep && state.view === "masked") {
       const stepEl = body.querySelector(".mask-step");
-      if (stepEl) requestAnimationFrame(() => { try { stepEl.focus({ preventScroll: true }); } catch {            } });
+      if (stepEl) requestAnimationFrame(() => { try { stepEl.focus({ preventScroll: true }); } catch { } });
     }
   }
 
@@ -1988,6 +2427,7 @@
       return app ? maskedResultCardHTML(app, i, m.mode) : "";
     }).join("");
     grid.insertAdjacentHTML("beforeend", html);
+    hydrateIcons(grid);
     m.shown = end;
     syncAppActions();
     updateMaskedMore();
@@ -2038,6 +2478,7 @@
   }
 
   function startMaskedAnalysis(scope) {
+    if (state.restartLocked) return;
     const m = state.masked;
     if (!scope || !scope.kind) return;
     if (!m.mode) m.mode = "restore";
@@ -2136,7 +2577,7 @@
       }
       const input = $("#maskQuery");
       if (input) input.focus({ preventScroll: true });
-      toast(t("masked.needQuery"));
+      toast(t("masked.needQuery"), "warning");
       return null;
     }
     if (scope.kind === "query") m.input = scope.query;
@@ -2211,9 +2652,9 @@
     });
   }
 
-                                                                           
-                                                                         
-                                                                              
+
+
+
   let restoreModalCtx = null;
   let loginLastFocus = null;
   let accountLastFocus = null;
@@ -2241,11 +2682,44 @@
       if (el) el.textContent = dir || "—";
     });
     const footV = $("#footVersion");
-    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.1"}`;
+    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.2"}`;
     const footP = $("#footPlatform");
     if (footP) footP.textContent = `Electron ${(state.appInfo && state.appInfo.electron) || "—"} · Windows x64`;
   }
 
+  function setRestartLock(on) {
+    const locked = !!on;
+    if (state.restartLocked === locked) return;
+    state.restartLocked = locked;
+    const app = $(".app");
+    const lock = $("#updateLock");
+    if (app) {
+      try { app.inert = locked; } catch { }
+      if (locked) app.setAttribute("aria-hidden", "true");
+      else app.removeAttribute("aria-hidden");
+    }
+    if (lock) {
+      lock.hidden = !locked;
+      if (locked) {
+        lock.tabIndex = -1;
+        try { lock.focus({ preventScroll: true }); } catch { }
+      }
+    }
+    if (locked) {
+      ["#modal", "#restoreModal", "#loginModal", "#accountModal"].forEach((sel) => {
+        const el = $(sel);
+        if (!el || el.hidden) return;
+        try {
+          if (sel === "#modal") closeModal();
+          else if (sel === "#restoreModal") closeRestoreModal();
+          else if (sel === "#loginModal") closeLoginModal();
+          else closeAccountModal(true);
+        } catch { el.hidden = true; }
+      });
+      document.body.classList.remove("modal-open");
+    }
+    renderCoreState();
+  }
   function renderCoreState() {
     if (!REAL) return;
     const c = state.core;
@@ -2298,10 +2772,10 @@
       prog.hidden = !showBar;
       if (fill) fill.style.width = `${pct}%`;
     }
-    if (restart) restart.hidden = !ready;
+    if (restart) restart.hidden = true;
     const working = busy || !!state.coreChecking;
     if (btn) {
-      btn.disabled = working || ready;
+      btn.disabled = working || ready || !!state.restartLocked;
       btn.classList.toggle("is-busy", working);
     }
     if (lab) {
@@ -2315,21 +2789,23 @@
     const prev = state.core;
     state.core = next;
     if (typeof next.auto === "boolean") state.coreAuto = next.auto;
+    const mustRestart = !!(next.restarting === true || (next.phase === "ready" && next.pending && next.pending.version));
+    setRestartLock(mustRestart);
     renderCoreState();
     if (opts.quiet) return;
     const prevPhase = prev && prev.phase ? prev.phase : "";
     const prevPending = prev && prev.pending && prev.pending.version ? String(prev.pending.version) : "";
     if (next.phase === "ready" && next.pending && next.pending.version) {
       const pv = String(next.pending.version);
-      if (prevPhase !== "ready" || prevPending !== pv) toast(t("core.toastReady", { version: pv }));
+      if (prevPhase !== "ready" || prevPending !== pv) toast(t("core.toastReady", { version: pv }), "success");
     } else if (next.phase === "error" && prevPhase !== "error" && next.error) {
-      toast(t("core.toastError", { error: trimText(next.error, 140) }));
+      toast(t("core.toastError", { error: trimText(next.error, 140) }), "error");
     }
   }
 
   function initCore() {
     if (!api || !api.core) return;
-    try { api.core.onState((snap) => applyCoreState(snap)); } catch {            }
+    try { api.core.onState((snap) => applyCoreState(snap)); } catch { }
     try {
       if (typeof api.core.onProgress === "function") {
         api.core.onProgress((p) => {
@@ -2344,7 +2820,7 @@
           renderCoreState();
         });
       }
-    } catch {            }
+    } catch { }
     Promise.resolve()
       .then(() => api.core.status())
       .then((snap) => {
@@ -2352,14 +2828,14 @@
         if (snap && snap.appliedVersion && !state.coreAppliedNotified) {
           state.coreAppliedNotified = true;
           window.setTimeout(() => {
-            toast(t("core.toastApplied", { version: snap.appliedVersion }));
+            toast(t("core.toastApplied", { version: snap.appliedVersion }), "success");
           }, 1400);
         }
       })
-      .catch(() => {            });
+      .catch(() => { });
   }
 
-                                             
+
   function refreshAuthUi() {
     if (!REAL) return;
     const ok = !!(state.auth && state.auth.ok);
@@ -2384,6 +2860,7 @@
 
   async function refreshAuth(showToast) {
     if (!REAL) return state.auth;
+    if (state.restartLocked) return state.auth;
     let info = null;
     try { info = await api.auth.info(); } catch (e) { info = { ok: false }; }
     const ok = !!(info && info.ok);
@@ -2395,12 +2872,12 @@
     };
     state.authLoaded = true;
     refreshAuthUi();
-    if (showToast) toast(ok ? t("toast.sessionOk") : t("toast.sessionOff"));
+    if (showToast) toast(ok ? t("toast.sessionOk") : t("toast.sessionOff"), ok ? "success" : "warning");
     if (ok) {
       await loadPurchases(false);
     } else {
       PURCHASES.length = 0;
-      RESTORE_BY_ID.forEach((a) => { a.owned = false; a.primary = false; });
+      clearOwnership();
       renderPurchases();
       refreshMaskedView();
       renderStats(false);
@@ -2477,7 +2954,7 @@
     syncBodyModalClass();
     requestAnimationFrame(() => {
       const target = email && !email.value ? email : (pass || email);
-      if (target) { try { target.focus({ preventScroll: true }); } catch {            } }
+      if (target) { try { target.focus({ preventScroll: true }); } catch { } }
     });
   }
 
@@ -2489,14 +2966,14 @@
     syncBodyModalClass();
     setLoginStatus("");
     if (loginLastFocus && document.contains(loginLastFocus)) {
-      try { loginLastFocus.focus({ preventScroll: true }); } catch {            }
+      try { loginLastFocus.focus({ preventScroll: true }); } catch { }
     }
     loginLastFocus = null;
   }
 
   async function submitLogin(e) {
     if (e) e.preventDefault();
-    if (!REAL || state.loginBusy) return;
+    if (!REAL || state.loginBusy || state.restartLocked) return;
     const emailEl = $("#loginEmail");
     const passEl = $("#loginPassword");
     const codeEl = $("#loginCode");
@@ -2506,9 +2983,10 @@
     if (!email || !password) {
       setLoginStatus(t("login.errorEmpty"), "err");
       const target = !email ? emailEl : passEl;
-      if (target) { try { target.focus({ preventScroll: true }); } catch {            } }
+      if (target) { try { target.focus({ preventScroll: true }); } catch { } }
       return;
     }
+    if (state.restartLocked) return;
     state.loginBusy = true;
     setLoginBusy(true);
     setLoginStatus(t("login.busy"), "busy");
@@ -2529,20 +3007,20 @@
       closeLoginModal();
       const info = await refreshAuth(false);
       const who = (info && (info.email || info.name)) || email;
-      toast(t("login.welcome", { email: who }));
+      toast(t("login.welcome", { email: who }), "success");
       return;
     }
     if (res && res.needCode && !code) {
       setLoginStep(true);
       setLoginBusy(false);
       setLoginStatus(t("login.needCode"), "warn");
-      if (codeEl) { try { codeEl.focus({ preventScroll: true }); } catch {            } }
+      if (codeEl) { try { codeEl.focus({ preventScroll: true }); } catch { } }
       return;
     }
     setLoginBusy(false);
     if (res && res.needCode) {
       setLoginStatus(t("login.badCode"), "err");
-      if (codeEl) { try { codeEl.select(); } catch {            } }
+      if (codeEl) { try { codeEl.select(); } catch { } }
       return;
     }
     setLoginStatus(trimText((res && (res.error || res.text)) || t("login.failed"), 420), "err");
@@ -2553,13 +3031,13 @@
     let res = null;
     try { res = await api.auth.revoke(); } catch (e) { res = { ok: false, text: errText(e) }; }
     if (!res || !res.ok) {
-      toast(t("account.logoutError", { error: trimText((res && (res.error || res.text)) || "—", 160) }));
+      toast(t("account.logoutError", { error: trimText((res && (res.error || res.text)) || "—", 160) }), "error");
       return;
     }
     state.auth = { ok: false, email: "", name: "", storefront: "" };
     state.authLoaded = true;
     PURCHASES.length = 0;
-    RESTORE_BY_ID.forEach((a) => { a.owned = false; a.primary = false; });
+    clearOwnership();
     closeAccountModal(true);
     closeLoginModal();
     refreshAuthUi();
@@ -2569,10 +3047,10 @@
     refreshMaskedView();
     refreshOpenBrandModal();
     renderSettingsState();
-    toast(t("account.loggedOut"));
+    toast(t("account.loggedOut"), "success");
   }
 
-                                           
+
   function updateAccountUi() {
     if (!REAL) return;
     const ok = !!(state.auth && state.auth.ok);
@@ -2608,7 +3086,7 @@
     syncBodyModalClass();
     requestAnimationFrame(() => {
       const card = modal.querySelector(".modal-card");
-      if (card) { try { card.focus({ preventScroll: true }); } catch {            } }
+      if (card) { try { card.focus({ preventScroll: true }); } catch { } }
     });
   }
 
@@ -2619,7 +3097,7 @@
     modal.hidden = true;
     syncBodyModalClass();
     if (accountLastFocus && document.contains(accountLastFocus)) {
-      try { accountLastFocus.focus({ preventScroll: true }); } catch {            }
+      try { accountLastFocus.focus({ preventScroll: true }); } catch { }
     }
     accountLastFocus = null;
   }
@@ -2632,14 +3110,14 @@
     state.accountBusy = false;
     updateAccountUi();
     if (info && info.ok) {
-      toast(t("account.sessionActive", { who: info.email || info.name || "Apple ID" }));
+      toast(t("account.sessionActive", { who: info.email || info.name || "Apple ID" }), "success");
     } else {
-      toast(t("toast.sessionOff"));
+      toast(t("toast.sessionOff"), "warning");
       closeAccountModal(true);
     }
   }
 
-                                         
+
   function updateDeviceUi() {
     if (!REAL) return;
     const d = state.device;
@@ -2679,6 +3157,7 @@
 
   async function refreshDevice(showToast) {
     if (!REAL) return null;
+    if (state.restartLocked) return null;
     const btn = $("#homeDevRefresh");
     if (btn) { btn.classList.add("is-busy"); btn.disabled = true; }
     let res = null;
@@ -2693,26 +3172,26 @@
     renderStats(false);
     if (btn) { btn.classList.remove("is-busy"); btn.disabled = false; }
     if (showToast) {
-      if (dev) toast(t("toast.deviceConnected", { name: dev.name || "iPhone" }));
-      else toast(t("toast.installNoDevice"));
+      if (dev) toast(t("toast.deviceConnected", { name: dev.name || "iPhone" }), "success");
+      else toast(t("toast.installNoDevice"), "warning");
     }
     return dev;
   }
 
   async function installFile(file, app, jobId) {
-    if (!REAL) return { ok: false };
+    if (!REAL || state.restartLocked) return { ok: false, error: "restarting" };
     if (!state.device) await refreshDevice(false);
     const dev = state.device;
     const appName = app ? app.name : "IPA";
     if (!dev) {
-      toast(t("toast.installNoDevice"));
+      toast(t("toast.installNoDevice"), "warning");
       return { ok: false, error: "no-device" };
     }
     if (!file) {
-      toast(t("toast.installNoFile", { name: appName }));
+      toast(t("toast.installNoFile", { name: appName }), "warning");
       return { ok: false, error: "no-file" };
     }
-    toast(t("toast.installStarted", { name: appName, device: dev.name || "iPhone" }));
+    toast(t("toast.installStarted", { name: appName, device: dev.name || "iPhone" }), "info");
     let res = null;
     try {
       res = await api.device.install(dev.udid || "", file, jobId || "");
@@ -2720,11 +3199,11 @@
       res = { ok: false, error: errText(e) };
     }
     if (res && res.ok) {
-      toast(t("toast.installed", { name: appName, device: dev.name || "iPhone" }));
+      toast(t("toast.installed", { name: appName, device: dev.name || "iPhone" }), "success");
       return res;
     }
     const detail = (res && (res.error || res.text)) || "—";
-    toast(t("toast.installError", { error: trimText(detail, 200) }));
+    toast(t("toast.installError", { error: trimText(detail, 200) }), "error");
     return res || { ok: false };
   }
 
@@ -2748,7 +3227,7 @@
     return res;
   }
 
-                                              
+
   function refreshOpenBrandModal() {
     const modal = $("#restoreModal");
     if (!REAL || !modal || modal.hidden || !restoreModalCtx) return;
@@ -2772,10 +3251,11 @@
 
   async function loadPurchases(showToast, opts = {}) {
     if (!REAL) return null;
+    if (state.restartLocked) return null;
     if (state.purchasesBusy) return null;
     if (!state.auth.ok && state.authLoaded) {
       if (showToast) {
-        toast(t("toast.purchasesAuth"));
+        toast(t("toast.purchasesAuth"), "warning");
         openLoginModal();
       }
       return null;
@@ -2797,10 +3277,13 @@
           state.auth = { ok: false, email: "", name: "", storefront: "" };
           refreshAuthUi();
         }
-        if (showToast) toast(t("toast.purchasesAuth"));
+        PURCHASES.length = 0;
+        clearOwnership();
+        refreshOwnershipUi();
+        if (showToast) toast(t("toast.purchasesAuth"), "warning");
       } else if (showToast) {
         const detail = res && res.error !== undefined && res.error !== "" ? res.error : (res && res.text) || "";
-        toast(detail !== "" ? t("toast.purchasesError", { error: trimText(detail, 160) }) : t("toast.purchasesErrorEmpty"));
+        toast(detail !== "" ? t("toast.purchasesError", { error: trimText(detail, 160) }) : t("toast.purchasesErrorEmpty"), "error");
       }
       return res;
     }
@@ -2825,30 +3308,29 @@
         delisted: !!raw.delisted
       });
       if (!app) return;
-      const restoreApp = RESTORE_BY_ID.get(id);
-      if (restoreApp) {
-        restoreApp.owned = true;
-        ownedIds.add(id);
-      }
+      ownedIds.add(id);
       list.push({ app, hidden: !!raw.delisted || !!app.masked });
     });
-    RESTORE_BY_ID.forEach((a, id) => { a.owned = ownedIds.has(id); });
+    const ownedNames = new Set();
+    list.forEach((p) => { if (p.app && p.app.name) ownedNames.add(String(p.app.name).trim().toLowerCase()); });
+    [...APPS, ...RESTORE_BY_ID.values(), ...SYNTH_APPS.values()].forEach((app) => {
+      if (!app) return;
+      const nm = String(app.name || "").trim().toLowerCase();
+      if (nm && ownedNames.has(nm)) ownedIds.add(Number(app.id));
+    });
+    applyOwnership(ownedIds);
     PURCHASES.length = 0;
     list.forEach((p) => PURCHASES.push(p));
     if (res.storefront && state.auth.ok) {
       state.auth.storefront = String(res.storefront);
     }
     refreshAuthUi();
-    renderPurchases();
-    renderStats(false);
-    syncAppActions();
-    refreshMaskedView();
-    refreshOpenBrandModal();
-    if (showToast) toast(t("toast.purchasesUpdated", { n: PURCHASES.length }));
+    refreshOwnershipUi();
+    if (showToast) toast(t("toast.purchasesUpdated", { n: PURCHASES.length }), "success");
     return res;
   }
 
-                                                 
+
   const safeFilePart = (s) => String(s || "app").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "app";
 
   function appForLibraryFile(rf, fileName) {
@@ -2906,13 +3388,13 @@
     renderIpa();
     renderStats(false);
     if (showToast) {
-      if (res && res.ok) toast(t("toast.libraryLoaded", { n: next.length }));
-      else toast(t("toast.libraryError", { error: trimText((res && res.error) || "—", 160) }));
+      if (res && res.ok) toast(t("toast.libraryLoaded", { n: next.length }), "info");
+      else toast(t("toast.libraryError", { error: trimText((res && res.error) || "—", 160) }), "error");
     }
     return res;
   }
 
-                                      
+
   async function loadSettings() {
     if (!REAL) return;
     let s = null;
@@ -2937,7 +3419,7 @@
       }
       return res;
     } catch (e) {
-      toast(t("toast.settingsError", { error: trimText(errText(e), 140) }));
+      toast(t("toast.settingsError", { error: trimText(errText(e), 140) }), "error");
       return null;
     }
   }
@@ -2953,7 +3435,7 @@
     if (res.dir) {
       state.downloadsDir = res.dir;
       updatePathsUi();
-      toast(t("toast.folderPicked", { dir: res.dir }));
+      toast(t("toast.folderPicked", { dir: res.dir }), "success");
       await loadLibrary(false);
     }
   }
@@ -2964,13 +3446,13 @@
     try { res = await api.library.openDir(); } catch (e) { res = { ok: false, error: errText(e) }; }
     if (res && res.ok) {
       if (res.dir) { state.downloadsDir = res.dir; updatePathsUi(); }
-      toast(t("toast.folderOpened", { dir: res.dir || state.downloadsDir }));
+      toast(t("toast.folderOpened", { dir: res.dir || state.downloadsDir }), "info");
     } else {
-      toast(t("toast.libraryError", { error: trimText((res && res.error) || "—", 160) }));
+      toast(t("toast.libraryError", { error: trimText((res && res.error) || "—", 160) }), "error");
     }
   }
 
-                                            
+
   function formatVerDate(value) {
     const raw = String(value == null ? "" : value).trim();
     if (!raw) return "";
@@ -3081,7 +3563,7 @@
     updateModalButton();
   }
 
-                                            
+
   function onRealInstallLine(payload) {
     if (!REAL || !payload) return;
     const jobId = String(payload.jobId || "");
@@ -3129,8 +3611,9 @@
   }
 
   async function startRealDownload(app, opts = {}) {
+    if (state.restartLocked) return null;
     if (!state.auth.ok) {
-      toast(t("toast.loginNeeded"));
+      toast(t("toast.loginNeeded"), "warning");
       openLoginModal();
       return null;
     }
@@ -3159,7 +3642,7 @@
       real: true
     };
     state.downloads.unshift(dl);
-    toast(t("toast.downloadStartedVersion", { version: version || "—", name: app.name }));
+    toast(t("toast.downloadStartedVersion", { version: version || "—", name: app.name }), "info");
     syncAppActions();
     updateDockBadge();
     switchView("downloads");
@@ -3189,7 +3672,7 @@
       syncAppActions();
       updateDockBadge();
       if (state.modalAppId === app.id) updateModalButton();
-      toast(t("toast.downloadDone", { name: app.name }));
+      toast(t("toast.downloadDone", { name: app.name }), "success");
       await loadLibrary(false);
       if (state.autoInstall) {
         await loadPurchases(false);
@@ -3208,16 +3691,16 @@
       state.auth = { ok: false, email: "", name: "", storefront: "" };
       state.authLoaded = true;
       refreshAuthUi();
-      toast(t("login.sessionExpired"));
+      toast(t("login.sessionExpired"), "warning");
       openLoginModal();
     } else {
       const detail = (res && (res.error || res.text)) || "";
-      toast(detail ? t("toast.downloadError", { error: trimText(detail, 200) }) : t("toast.downloadFailedGeneric"));
+      toast(detail ? t("toast.downloadError", { error: trimText(detail, 200) }) : t("toast.downloadFailedGeneric"), "error");
     }
     return dl;
   }
 
-                                                          
+
   function initRealEvents() {
     if (!REAL) return;
 
@@ -3231,7 +3714,7 @@
     const dlFolderBtn = $("#dlFolderOpen");
     if (dlFolderBtn) dlFolderBtn.addEventListener("click", () => { openDownloadsFolder(); });
 
-                  
+
     const folderOpen = $("#setFolderOpen");
     if (folderOpen) folderOpen.addEventListener("click", () => { openDownloadsFolder(); });
     const folderPick = $("#setFolderPick");
@@ -3252,7 +3735,7 @@
       savePrefs();
       renderSettingsState();
       saveSetting({ autoInstall: state.autoInstall });
-      toast(t(state.autoInstall ? "toast.autoInstallOn" : "toast.autoInstallOff"));
+      toast(t(state.autoInstall ? "toast.autoInstallOn" : "toast.autoInstallOff"), "info");
     });
     const tglPurchase = $("#autoPurchaseToggle");
     if (tglPurchase) tglPurchase.addEventListener("click", () => {
@@ -3260,10 +3743,10 @@
       savePrefs();
       renderSettingsState();
       saveSetting({ purchaseOnDownload: state.purchaseOnDownload });
-      toast(t(state.purchaseOnDownload ? "toast.autoPurchaseOn" : "toast.autoPurchaseOff"));
+      toast(t(state.purchaseOnDownload ? "toast.autoPurchaseOn" : "toast.autoPurchaseOff"), "info");
     });
 
-                     
+
     const loginModal = $("#loginModal");
     if (loginModal) loginModal.addEventListener("click", (e) => {
       if (e.target.closest("[data-login-close]")) { closeLoginModal(); return; }
@@ -3277,7 +3760,7 @@
         setLoginStep(false);
         setLoginStatus("");
         const pass = $("#loginPassword");
-        if (pass) { try { pass.focus({ preventScroll: true }); } catch {            } }
+        if (pass) { try { pass.focus({ preventScroll: true }); } catch { } }
       }
     });
     const loginForm = $("#loginForm");
@@ -3288,7 +3771,7 @@
       if (digits !== loginCodeInput.value) loginCodeInput.value = digits;
     });
 
-                          
+
     const coreCheckBtn = $("#coreCheckBtn");
     if (coreCheckBtn) coreCheckBtn.addEventListener("click", async () => {
       if (!api.core || state.coreChecking) return;
@@ -3300,13 +3783,13 @@
       try {
         res = await api.core.check();
       } catch (e) {
-        toast(t("core.toastError", { error: trimText(errText(e), 140) }));
+        toast(t("core.toastError", { error: trimText(errText(e), 140) }), "error");
       }
       state.coreChecking = false;
       if (res) {
         const wasIdle = res.phase === "idle" && res.checkedAt && res.current && res.current.version;
         applyCoreState(res);
-        if (wasIdle) toast(t("core.toastUpToDate", { current: res.current.version }));
+        if (wasIdle) toast(t("core.toastUpToDate", { current: res.current.version }), "info");
       } else {
         renderCoreState();
       }
@@ -3317,7 +3800,7 @@
       coreRestartBtn.disabled = true;
       try { await api.core.relaunch(); } catch (e) {
         coreRestartBtn.disabled = false;
-        toast(t("core.toastError", { error: trimText(errText(e), 140) }));
+        toast(t("core.toastError", { error: trimText(errText(e), 140) }), "error");
       }
     });
     const coreAutoToggle = $("#coreAutoToggle");
@@ -3328,10 +3811,10 @@
       if (state.core) state.core = { ...state.core, auto: next };
       renderSettingsState();
       await saveSetting({ autoCoreUpdate: next });
-      toast(t(next ? "core.toastAutoOn" : "core.toastAutoOff"));
+      toast(t(next ? "core.toastAutoOn" : "core.toastAutoOff"), "info");
     });
 
-                       
+
     const accountModal = $("#accountModal");
     if (accountModal) accountModal.addEventListener("click", (e) => {
       if (e.target.closest("[data-account-close]")) closeAccountModal();
@@ -3345,8 +3828,8 @@
       try { info = await refreshAuth(false); } catch { info = null; }
       state.accountBusy = false;
       updateAccountUi();
-      if (info && info.ok) toast(t("account.sessionActive", { who: info.email || info.name || "Apple ID" }));
-      else { toast(t("toast.sessionOff")); closeAccountModal(true); }
+      if (info && info.ok) toast(t("account.sessionActive", { who: info.email || info.name || "Apple ID" }), "success");
+      else { toast(t("toast.sessionOff"), "warning"); closeAccountModal(true); }
     });
     const accOut = $("#accountLogout");
     if (accOut) accOut.addEventListener("click", () => {
@@ -3354,7 +3837,7 @@
       if (window.confirm(t("account.logoutConfirm"))) performLogout();
     });
 
-                        
+
     const verList = $("#modalVersionList");
     if (verList) verList.addEventListener("click", (e) => {
       const opt = e.target.closest("[data-version-index]");
@@ -3367,9 +3850,9 @@
     if (!REAL || realBooted) return;
     realBooted = true;
     document.documentElement.classList.add("is-electron");
-    try { api.onDownloadLine(onRealDownloadLine); } catch {            }
+    try { api.onDownloadLine(onRealDownloadLine); } catch { }
     if (api.device && typeof api.device.onLine === "function") {
-      try { api.device.onLine(onRealInstallLine); } catch {            }
+      try { api.device.onLine(onRealInstallLine); } catch { }
     }
     initCore();
     try {
@@ -3379,8 +3862,8 @@
     } catch { state.appInfo = null; }
     updatePathsUi();
     await loadSettings();
-                                                                                  
-                                                                        
+
+
     refreshDevice(false).catch(() => {});
     const authPromise = refreshAuth(false).catch(() => null);
     await loadLibrary(false);
@@ -3396,14 +3879,14 @@
     window.addEventListener("focus", () => { if (REAL && !state.device) refreshDevice(false); });
     authPromise.then((auth) => {
       if (!auth || !auth.ok) {
-        window.setTimeout(() => { if (!state.auth.ok) toast(t("toast.loginNeeded")); }, 900);
+        window.setTimeout(() => { if (!state.auth.ok) toast(t("toast.loginNeeded"), "warning"); }, 900);
       }
     });
   }
 
-                                                                           
-           
-                                                                              
+
+
+
   function initEvents() {
     const stage = $("#stage");
     const dock = $("#dock");
@@ -3438,7 +3921,7 @@
     }
     window.addEventListener("resize", positionWave);
 
-                      
+
     const heroForm = $("#heroForm");
     heroForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -3446,7 +3929,7 @@
       setCatalogQuery(val, true);
     });
 
-                                           
+
     const restoreForm = $("#restoreForm");
     if (restoreForm) {
       restoreForm.addEventListener("submit", (e) => {
@@ -3512,7 +3995,7 @@
       openModal(Number(card.dataset.appId));
     });
 
-                 
+
     const catSearch = $("#catSearch");
     catSearch.addEventListener("input", (e) => {
       state.catalog.q = e.target.value;
@@ -3548,7 +4031,7 @@
     });
     $("#catRefresh").addEventListener("click", () => { runCatalogCheck(); });
 
-                   
+
     $("#purSearch").addEventListener("input", (e) => {
       state.purchases.q = e.target.value;
       renderPurchases();
@@ -3572,11 +4055,11 @@
       window.setTimeout(() => {
         state.purchasesBusy = false;
         renderPurchasesBusy();
-        toast(t("toast.purchasesUpdated", { n: PURCHASES.length }));
+        toast(t("toast.purchasesUpdated", { n: PURCHASES.length }), "success");
       }, 850);
     });
 
-                   
+
     $("#dlList").addEventListener("click", (e) => {
       const cancel = e.target.closest("[data-dl-cancel]");
       if (cancel) {
@@ -3586,9 +4069,9 @@
           const removed = state.downloads[idx];
           state.downloads.splice(idx, 1);
           if (REAL && removed && removed.jobId) {
-            try { api.cancel(removed.jobId); } catch {            }
+            try { api.cancel(removed.jobId); } catch { }
           }
-          toast(t("toast.downloadCanceled"));
+          toast(t("toast.downloadCanceled"), "info");
           renderDownloads();
           syncAppActions();
           updateDockBadge();
@@ -3610,7 +4093,7 @@
           d.installed = true;
           if (state.view === "downloads") renderDownloads();
           const app = appById(d.appId);
-          if (app) toast(t("toast.installed", { name: app.name }));
+          if (app) toast(t("toast.installed", { name: app.name }), "success");
         }, 1400);
       }
     });
@@ -3624,7 +4107,7 @@
       requestAnimationFrame(positionWave);
     });
 
-             
+
     $("#ipaList").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-ipa-install]");
       if (!btn) return;
@@ -3657,22 +4140,22 @@
         f.installed = true;
         if (state.view === "ipa") renderIpa();
         const app = appById(f.appId);
-        if (app) toast(t("toast.installed", { name: app.name }));
+        if (app) toast(t("toast.installed", { name: app.name }), "success");
       }, 1400);
     });
     $("#ipaCopy").addEventListener("click", async () => {
       const path = $("#ipaPath").textContent.trim();
       await copyText(path);
-      toast(t("toast.pathCopied"));
+      toast(t("toast.pathCopied"), "success");
     });
 
-                  
+
     $("#autoToggle").addEventListener("click", () => {
       state.autoUpdate = !state.autoUpdate;
       savePrefs();
       renderSettingsState();
       if (REAL) saveSetting({ autoUpdate: state.autoUpdate });
-      toast(t(state.autoUpdate ? "toast.autoOn" : "toast.autoOff"));
+      toast(t(state.autoUpdate ? "toast.autoOn" : "toast.autoOff"), "info");
     });
     $("#checkBtn").addEventListener("click", async () => {
       if (state.checking) return;
@@ -3683,7 +4166,7 @@
       renderSettingsState();
     });
 
-               
+
     $("#modal").addEventListener("click", (e) => {
       if (e.target.closest("[data-modal-close]")) closeModal();
     });
@@ -3717,10 +4200,19 @@
     if (REAL) initRealEvents();
   }
 
-                                                                           
-         
-                                                                              
+
+
+
+  function blockWhileLocked(e) {
+    if (!state.restartLocked) return;
+    if (e.target && e.target.closest && e.target.closest("#toastStack")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
   function init() {
+    ["click", "keydown", "keypress", "input", "change", "submit", "pointerdown", "mousedown", "wheel", "touchstart"].forEach((type) => {
+      document.addEventListener(type, blockWhileLocked, { capture: true, passive: false });
+    });
     applyInitialScale();
     applyI18n();
     updateRestoreStatic();
