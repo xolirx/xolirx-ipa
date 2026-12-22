@@ -55,7 +55,9 @@
       "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "installerSidebar": "assets/installer/installerSidebar.bmp",
+      "uninstallerSidebar": "assets/installer/installerSidebar.bmp"
     }
   },
   "allowScripts": {
