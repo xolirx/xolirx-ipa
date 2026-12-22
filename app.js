@@ -2693,7 +2693,7 @@
       if (el) el.textContent = dir || "—";
     });
     const footV = $("#footVersion");
-    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.4"}`;
+    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.5"}`;
     const footP = $("#footPlatform");
     if (footP) footP.textContent = `Electron ${(state.appInfo && state.appInfo.electron) || "—"} · Windows x64`;
   }
@@ -2890,7 +2890,7 @@
     const busy = phase === "checking" || phase === "downloading";
     const ready = phase === "ready" && !!pending;
     const installing = phase === "installing";
-    const blocked = !!(ready && a && a.autoBlocked);
+    const blocked = !!(pending && a && a.autoBlocked);
     const target = String((pending && pending.version) || (a && a.latest && a.latest.version) || "");
     if (ver) ver.textContent = current ? `v${current}` : "—";
     if (pill) {
@@ -2953,10 +2953,11 @@
     if (opts.quiet) return;
     const prevPhase = prev && prev.phase ? prev.phase : "";
     const prevPending = prev && prev.pending && prev.pending.version ? String(prev.pending.version) : "";
+    const prevError = prev && prev.error ? String(prev.error) : "";
     if (next.phase === "ready" && next.pending && next.pending.version && !next.autoBlocked) {
       const pv = String(next.pending.version);
       if (prevPhase !== "ready" || prevPending !== pv) toast(t("app.toastReady", { version: pv }), "success");
-    } else if (next.phase === "error" && prevPhase !== "error" && next.error) {
+    } else if (next.phase === "error" && next.error && (prevPhase !== "error" || prevError !== String(next.error))) {
       toast(t("app.toastError", { error: trimText(next.error, 140) }), "error");
     }
   }

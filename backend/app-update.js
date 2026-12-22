@@ -663,6 +663,99 @@ function scheduleForcedRelaunch(delay = 2000) {
   try { emitState(); } catch { }
 }
 
+function runElevated(file, args, timeoutMs) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = 0;
+    let stderr = "";
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(res);
+    };
+    const safeFile = String(file).replace(/'/g, "''");
+    const list = (args || []).map((a) => `'${String(a).replace(/'/g, "''")}'`).join(",");
+    const script = `$ErrorActionPreference='Stop'; Start-Process -FilePath '${safeFile}' -ArgumentList @(${list}) -Verb RunAs`;
+    let ps = null;
+    try {
+      ps = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], {
+        windowsHide: true,
+        stdio: ["ignore", "ignore", "pipe"]
+      });
+    } catch (e) {
+      finish({ ok: false, error: String(e && e.message ? e.message : e) });
+      return;
+    }
+    timer = setTimeout(() => {
+      try { ps.kill(); } catch { }
+      finish({ ok: false, error: "Запуск установщика не подтверждён" });
+    }, Math.max(30000, Number(timeoutMs) || 300000));
+    if (ps.stderr) {
+      ps.stderr.on("data", (d) => {
+        if (stderr.length < 4000) stderr += String(d || "");
+      });
+    }
+    ps.on("error", (e) => finish({ ok: false, error: String(e && e.message ? e.message : e) }));
+    ps.on("close", (code) => {
+      if (code === 0) {
+        finish({ ok: true });
+        return;
+      }
+      const detail = stderr.replace(/\s+/g, " ").trim().slice(0, 240);
+      const canceled = /cancel|отмен|1223|operation was canceled|операция была отменена/i.test(detail);
+      finish({
+        ok: false,
+        canceled,
+        error: canceled
+          ? "Запуск установщика отменён: подтвердите запрос контроля учётных записей Windows (UAC)"
+          : (detail || "Не удалось запустить установщик обновления")
+      });
+    });
+  });
+}
+
+function launchInstaller(file, args, opts) {
+  const a = Array.isArray(args) ? args : ["/S", "--updated", "--force-run"];
+  const cfg = opts && typeof opts === "object" ? opts : {};
+  if (cfg.elevated) return runElevated(file, a, cfg.timeoutMs);
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      resolve(res);
+    };
+    let child = null;
+    try {
+      child = spawn(file, a, { detached: true, stdio: "ignore", windowsHide: true });
+    } catch (e) {
+      const code = String((e && e.code) || "");
+      if (code === "EACCES" || code === "EPERM") {
+        runElevated(file, a, cfg.timeoutMs).then(finish);
+        return;
+      }
+      finish({ ok: false, error: String(e && e.message ? e.message : e) });
+      return;
+    }
+    let failed = false;
+    child.once("error", (e) => {
+      failed = true;
+      const code = String((e && e.code) || "");
+      if (code === "EACCES" || code === "EPERM") {
+        runElevated(file, a, cfg.timeoutMs).then(finish);
+        return;
+      }
+      finish({ ok: false, error: String(e && e.message ? e.message : e) });
+    });
+    child.once("spawn", () => {
+      if (failed) return;
+      try { child.unref(); } catch { }
+      finish({ ok: true });
+    });
+  });
+}
+
 function installAndRelaunch() {
   const { app } = require("electron");
   if (!app.isPackaged) return { ok: false, error: "Обновление доступно только в установленной версии" };
@@ -692,10 +785,24 @@ function installAndRelaunch() {
   try { if (activeAbort) activeAbort.abort(); } catch { }
   try { require("./ipatool").cancelAll(); } catch { }
   try { require("./proc").killAll(); } catch { }
-  state.phase = "installing";
-  state.progress = 100;
-  try { emitState(); } catch { }
+  state.error = "";
   setImmediate(() => {
+    const fail = (message, canceled) => {
+      relaunching = false;
+      try {
+        const prev = Number(state.pending && state.pending.attempts) || 0;
+        const attempts = canceled ? Math.max(prev, MAX_ATTEMPTS) : prev;
+        state.pending = { ...(state.pending || {}), attempts };
+        writeJson(pendingFile(), state.pending);
+      } catch {
+
+      }
+      state.autoBlocked = true;
+      state.phase = "error";
+      state.error = String(message || "Не удалось запустить установщик обновления");
+      logLine("installer launch failed: " + state.error);
+      try { emitState(); } catch { }
+    };
     try {
       const pending = { ...(state.pending || {}) };
       pending.attempts = (Number(pending.attempts) || 0) + 1;
@@ -706,32 +813,27 @@ function installAndRelaunch() {
     } catch {
 
     }
-    let child = null;
-    let failed = false;
-    const onSpawnError = (e) => {
-      failed = true;
-      relaunching = false;
-      state.phase = "error";
-      state.error = String(e && e.message ? e.message : e);
-      logLine("installer spawn failed: " + state.error);
+    launchInstaller(file, ["/S", "--updated", "--force-run"]).then((res) => {
+      if (!relaunching) return;
+      if (!res || !res.ok) {
+        fail(res && res.error, !!(res && res.canceled));
+        return;
+      }
+      state.phase = "installing";
+      state.progress = 100;
       try { emitState(); } catch { }
-    };
-    try {
-      child = spawn(file, ["/S", "--updated", "--force-run"], { detached: true, stdio: "ignore", windowsHide: true });
-      child.on("error", onSpawnError);
-      child.unref();
-    } catch (e) {
-      onSpawnError(e);
-      return;
-    }
-    logLine(`running installer ${file}`);
-    setTimeout(() => {
-      if (failed || !relaunching) return;
-      try { if (beforeRelaunch) beforeRelaunch(); } catch { }
+      logLine(`running installer ${file}`);
       setTimeout(() => {
-        try { app.exit(0); } catch { try { process.exit(0); } catch { } }
-      }, 500);
-    }, 350);
+        if (!relaunching) return;
+        try { if (beforeRelaunch) beforeRelaunch(); } catch { }
+        setTimeout(() => {
+          try { app.exit(0); } catch { try { process.exit(0); } catch { } }
+        }, 500);
+      }, 600);
+    }).catch((e) => {
+      if (!relaunching) return;
+      fail(String(e && e.message ? e.message : e));
+    });
   });
   return { ok: true, restarting: true };
 }
@@ -760,6 +862,8 @@ module.exports = {
     downloadAndStage,
     assertInstaller,
     resolvePendingFile,
-    canAutoInstall
+    canAutoInstall,
+    launchInstaller,
+    runElevated
   }
 };

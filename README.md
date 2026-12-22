@@ -22,7 +22,7 @@
 
 **[Скачать последнюю версию для Windows →](https://github.com/xolirx/xolirx-ipa/releases/latest)**
 
-Текущий установщик: [`XOLIRX-IPA-Setup-2.0.4-x64.exe`](https://github.com/xolirx/xolirx-ipa/releases/latest/download/XOLIRX-IPA-Setup-2.0.4-x64.exe) (~101 МБ).
+Текущий установщик: [`XOLIRX-IPA-Setup-2.0.5-x64.exe`](https://github.com/xolirx/xolirx-ipa/releases/latest/download/XOLIRX-IPA-Setup-2.0.5-x64.exe) (~101 МБ).
 
 Установщик не подписан цифровым сертификатом, поэтому Windows SmartScreen может показать предупреждение — нажмите **«Подробнее» → «Выполнить в любом случае»**. Скачивайте файл только со страницы [Releases](https://github.com/xolirx/xolirx-ipa/releases) этого репозитория.
 
@@ -53,7 +53,7 @@
 
 ## Установка
 
-1. Скачайте `XOLIRX-IPA-Setup-2.0.4-x64.exe` со страницы [Releases](https://github.com/xolirx/xolirx-ipa/releases/latest).
+1. Скачайте `XOLIRX-IPA-Setup-2.0.5-x64.exe` со страницы [Releases](https://github.com/xolirx/xolirx-ipa/releases/latest).
 2. Запустите установщик и выберите папку установки (по умолчанию — `C:\Program Files\XOLIRX IPA`).
 3. При необходимости отключите ярлыки на рабочем столе или в меню «Пуск» и нажмите **«Установить»**.
 4. После завершения можно сразу запустить XOLIRX IPA.
@@ -61,7 +61,7 @@
 Тихая установка без мастера:
 
 ```powershell
-.\XOLIRX-IPA-Setup-2.0.4-x64.exe /S
+.\XOLIRX-IPA-Setup-2.0.5-x64.exe /S
 ```
 
 Удалить приложение можно через **Параметры → Приложения → XOLIRX IPA** или файлом `Uninstall XOLIRX IPA.exe` в папке установки. Настройки и скачанные IPA при удалении не затрагиваются.
@@ -94,7 +94,7 @@ npm start
 npm run dist
 ```
 
-Готовый NSIS-установщик появится в `dist\XOLIRX-IPA-Setup-2.0.4-x64.exe` (x64, установка для всех пользователей, выбор папки, ярлыки на рабочем столе и в меню «Пуск»). Рядом создаются `latest.yml`, `.blockmap` и `SHA256SUMS.txt` — эти файлы вместе с установщиком нужно прикрепить к GitHub-релизу, чтобы работало автообновление приложения.
+Готовый NSIS-установщик появится в `dist\XOLIRX-IPA-Setup-2.0.5-x64.exe` (x64, установка для всех пользователей, выбор папки, ярлыки на рабочем столе и в меню «Пуск»). Рядом создаются `latest.yml`, `.blockmap` и `SHA256SUMS.txt` — эти файлы вместе с установщиком нужно прикрепить к GitHub-релизу, чтобы работало автообновление приложения.
 
 ## Автообновление ядра IPA_Downloader
 
