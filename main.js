@@ -9,14 +9,16 @@ const device = require("./backend/device");
 const library = require("./backend/library");
 const appstore = require("./backend/appstore");
 const coreUpdate = require("./backend/core-update");
+const appUpdate = require("./backend/app-update");
 const icons = require("./backend/icons");
 const proc = require("./backend/proc");
 
 let win = null;
 let autoCoreTimer = null;
+let autoAppTimer = null;
 let quitting = false;
 const RESTART_BLOCK = { ok: false, error: "Приложение перезапускается для применения обновления", restarting: true };
-const guardRestart = () => quitting || coreUpdate.isRestarting();
+const guardRestart = () => quitting || coreUpdate.isRestarting() || appUpdate.isRestarting();
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) {
@@ -290,6 +292,16 @@ function registerIpc() {
     return { ok: true, restarting: true };
   });
 
+  ipcMain.handle("appUpdate:status", () => appUpdate.getState());
+  ipcMain.handle("appUpdate:check", () => {
+    if (guardRestart()) return appUpdate.getState();
+    return appUpdate.checkNow();
+  });
+  ipcMain.handle("appUpdate:install", () => {
+    if (quitting) return RESTART_BLOCK;
+    return appUpdate.installAndRelaunch();
+  });
+
   ipcMain.handle("icons:resolve", async (_e, item = {}) => {
     if (guardRestart()) return { ...RESTART_BLOCK, key: item && item.key ? String(item.key) : "", dataUrl: "" };
     return icons.resolve(item);
@@ -325,6 +337,10 @@ function stopBackground() {
   if (autoCoreTimer) {
     clearInterval(autoCoreTimer);
     autoCoreTimer = null;
+  }
+  if (autoAppTimer) {
+    clearInterval(autoAppTimer);
+    autoAppTimer = null;
   }
 }
 
@@ -372,10 +388,14 @@ if (!gotLock) {
   app.whenReady().then(() => {
     app.setAppUserModelId("app.xolirx.ipa");
     coreUpdate.setBeforeRelaunch(shutdownForRelaunch);
+    appUpdate.setBeforeRelaunch(shutdownForRelaunch);
     coreUpdate.init();
+    appUpdate.init();
     icons.init();
     coreUpdate.onState((snap) => send("core:state", snap));
     coreUpdate.onProgress((p) => send("core:progress", p));
+    appUpdate.onState((snap) => send("appUpdate:state", snap));
+    appUpdate.onProgress((p) => send("appUpdate:progress", p));
     registerIpc();
     createWindow();
     app.on("activate", () => {
@@ -393,11 +413,23 @@ if (!gotLock) {
 
       }
     }, 6 * 60 * 60 * 1000);
+    setTimeout(() => {
+      if (guardRestart()) return;
+      appUpdate.autoCheck().catch(() => {});
+    }, 7000);
+    autoAppTimer = setInterval(() => {
+      try {
+        if (guardRestart()) return;
+        if (settings.load().autoAppUpdate !== false) appUpdate.autoCheck().catch(() => {});
+      } catch {
+
+      }
+    }, 6 * 60 * 60 * 1000);
   });
 }
 
 app.on("window-all-closed", () => {
-  if (coreUpdate.isRestarting()) return;
+  if (coreUpdate.isRestarting() || appUpdate.isRestarting()) return;
   if (process.platform !== "darwin") app.quit();
 });
 

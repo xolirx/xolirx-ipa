@@ -48,6 +48,14 @@ contextBridge.exposeInMainWorld("xolirx", {
     onProgress: (cb) => subscribe("core:progress", cb)
   },
 
+  appUpdate: {
+    status: () => ipcRenderer.invoke("appUpdate:status"),
+    check: () => ipcRenderer.invoke("appUpdate:check"),
+    install: () => ipcRenderer.invoke("appUpdate:install"),
+    onState: (cb) => subscribe("appUpdate:state", cb),
+    onProgress: (cb) => subscribe("appUpdate:progress", cb)
+  },
+
   settings: {
     get: () => ipcRenderer.invoke("settings:get"),
     set: (patch) => ipcRenderer.invoke("settings:set", patch),

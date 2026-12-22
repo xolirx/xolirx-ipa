@@ -445,6 +445,37 @@
             </button>
           </div>
 
+          <div class="setting-row" id="appUpdateRow">
+            <div class="setting-copy">
+              <div class="setting-title-row">
+                <div class="setting-title" data-i18n="settings.appTitle">Приложение XOLIRX IPA</div>
+                <span class="pill core-pill" id="appVersionPill"><i></i><span id="appVersionText">v2.0.3</span></span>
+              </div>
+              <div class="setting-sub" id="appUpdateSub" data-i18n="settings.appSub">Проверяем обновления приложения на GitHub. Новая версия скачается в фоне и установится с обязательным перезапуском.</div>
+              <div class="core-progress" id="appProgress" hidden><span id="appProgressFill"></span></div>
+            </div>
+            <div class="setting-actions">
+              <button class="btn btn-ghost btn-sm" id="appCheckBtn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
+                <span id="appCheckLabel" data-i18n="settings.appCheck">Проверить</span>
+              </button>
+              <button class="btn btn-primary btn-sm" id="appInstallBtn" type="button" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.2 6.8a7.5 7.5 0 1 0 9.6 0"/></svg>
+                <span data-i18n="settings.appInstall">Установить</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-title" data-i18n="settings.appAutoTitle">Автообновление приложения</div>
+              <div class="setting-sub" data-i18n="settings.appAutoSub">Скачивать свежий релиз XOLIRX IPA с GitHub и устанавливать его автоматически. После загрузки приложение перезапустится.</div>
+            </div>
+            <button class="toggle active" id="appAutoToggle" type="button" role="switch" aria-checked="true" aria-label="Автообновление приложения" data-i18n-aria="settings.appAutoTitle">
+              <span></span>
+            </button>
+          </div>
+
           <div class="setting-row">
             <div class="setting-copy">
               <div class="setting-title" data-i18n="settings.checkTitle">Проверка сейчас</div>
@@ -495,7 +526,7 @@
 
         <div class="settings-foot">
           <img src="assets/app-icon.jpg" alt="" width="20" height="20">
-          <span id="footVersion">XOLIRX IPA 2.0.2</span>
+          <span id="footVersion">XOLIRX IPA 2.0.3</span>
           <i></i>
           <span id="footPlatform">Electron · Windows x64</span>
           <i></i>

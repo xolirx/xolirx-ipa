@@ -8,6 +8,7 @@ function defaults() {
   return {
     downloadsDir: path.join(app.getPath("documents"), "XOLIRX IPA"),
     autoCoreUpdate: true,
+    autoAppUpdate: true,
     maxParallel: 2,
     purchaseOnDownload: true,
     autoInstall: false,

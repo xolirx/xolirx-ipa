@@ -523,7 +523,13 @@
     coreAuto: true,
     coreChecking: false,
     coreAppliedNotified: false,
+    appUpdate: null,
+    appAuto: true,
+    appChecking: false,
+    appAppliedNotified: false,
     restartLocked: false,
+    restartKind: "",
+    restartFlags: { core: false, app: false },
     view: "home",
     catalog: { q: "", genre: "all", sort: "popular", page: 1 },
     purchases: { q: "", filter: "all" },
@@ -1150,6 +1156,7 @@
     syncToggle("#autoInstallToggle", state.autoInstall);
     syncToggle("#autoPurchaseToggle", state.purchaseOnDownload);
     syncToggle("#coreAutoToggle", state.core ? state.core.auto !== false : state.coreAuto !== false);
+    syncToggle("#appAutoToggle", state.appUpdate ? state.appUpdate.auto !== false : state.appAuto !== false);
     const checkBtn = $("#checkBtn");
     const label = $("#checkBtnLabel");
     if (checkBtn && label) {
@@ -1212,6 +1219,7 @@
       const passNow = $("#loginPassword");
       loginPasswordEye(!!(passNow && passNow.type === "text"));
     }
+    syncRestartLockText();
   }
 
   function setStatusBusy(busy) {
@@ -2682,15 +2690,38 @@
       if (el) el.textContent = dir || "—";
     });
     const footV = $("#footVersion");
-    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.2"}`;
+    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.3"}`;
     const footP = $("#footPlatform");
     if (footP) footP.textContent = `Electron ${(state.appInfo && state.appInfo.electron) || "—"} · Windows x64`;
   }
 
-  function setRestartLock(on) {
+  function restartCopy(kind) {
+    return kind === "app"
+      ? { eyebrow: t("app.restartEyebrow"), title: t("app.restartTitle"), sub: t("app.restartSub") }
+      : { eyebrow: t("core.restartEyebrow"), title: t("core.restartTitle"), sub: t("core.restartSub") };
+  }
+  function syncRestartLockText() {
+    if (!state.restartLocked) return;
+    const copy = restartCopy(state.restartKind);
+    const eyebrow = $("#updateLock .update-lock-eyebrow");
+    const title = $("#updateLockTitle");
+    const sub = $("#updateLockText");
+    if (eyebrow) eyebrow.textContent = copy.eyebrow;
+    if (title) title.textContent = copy.title;
+    if (sub) sub.textContent = copy.sub;
+  }
+  function updateRestartLock(kind, on) {
+    if (!state.restartFlags || typeof state.restartFlags !== "object") state.restartFlags = { core: false, app: false };
+    state.restartFlags[kind === "app" ? "app" : "core"] = !!on;
+    const active = state.restartFlags.app ? "app" : (state.restartFlags.core ? "core" : "");
+    setRestartLock(!!active, active);
+  }
+  function setRestartLock(on, kind) {
     const locked = !!on;
-    if (state.restartLocked === locked) return;
+    const nextKind = locked ? (kind === "app" ? "app" : "core") : "";
+    if (state.restartLocked === locked && state.restartKind === nextKind) return;
     state.restartLocked = locked;
+    state.restartKind = nextKind;
     const app = $(".app");
     const lock = $("#updateLock");
     if (app) {
@@ -2718,7 +2749,9 @@
       });
       document.body.classList.remove("modal-open");
     }
+    if (locked) syncRestartLockText();
     renderCoreState();
+    renderAppUpdateState();
   }
   function renderCoreState() {
     if (!REAL) return;
@@ -2790,7 +2823,7 @@
     state.core = next;
     if (typeof next.auto === "boolean") state.coreAuto = next.auto;
     const mustRestart = !!(next.restarting === true || (next.phase === "ready" && next.pending && next.pending.version));
-    setRestartLock(mustRestart);
+    updateRestartLock("core", mustRestart);
     renderCoreState();
     if (opts.quiet) return;
     const prevPhase = prev && prev.phase ? prev.phase : "";
@@ -2835,6 +2868,127 @@
       .catch(() => { });
   }
 
+  function renderAppUpdateState() {
+    if (!REAL) return;
+    const a = state.appUpdate;
+    const row = $("#appUpdateRow");
+    const pill = $("#appVersionPill");
+    const ver = $("#appVersionText");
+    const sub = $("#appUpdateSub");
+    const prog = $("#appProgress");
+    const fill = $("#appProgressFill");
+    const btn = $("#appCheckBtn");
+    const lab = $("#appCheckLabel");
+    const install = $("#appInstallBtn");
+    const current = a && a.current ? String(a.current.version || "") : ((state.appInfo && state.appInfo.version) || "");
+    const pending = a && a.pending && a.pending.version ? a.pending : null;
+    const phase = a && a.phase ? String(a.phase) : "idle";
+    const available = !a || a.available !== false;
+    const busy = phase === "checking" || phase === "downloading";
+    const ready = phase === "ready" && !!pending;
+    const installing = phase === "installing";
+    const blocked = !!(ready && a && a.autoBlocked);
+    const target = String((pending && pending.version) || (a && a.latest && a.latest.version) || "");
+    if (ver) ver.textContent = current ? `v${current}` : "—";
+    if (pill) {
+      pill.classList.toggle("is-ready", ready || installing || phase === "downloading");
+      pill.classList.toggle("is-busy", busy || installing);
+    }
+    if (row) row.classList.toggle("is-ready", ready || installing);
+    let text = "";
+    let pct = 0;
+    if (!available) {
+      text = t("app.statusDev");
+    } else if (phase === "checking") {
+      text = t("app.statusChecking");
+    } else if (phase === "downloading") {
+      pct = Math.max(0, Math.min(100, Number(a.progress) || 0));
+      text = t("app.statusDownloading", { version: target || "—", percent: pct });
+    } else if (installing) {
+      pct = 100;
+      text = t("app.statusInstalling", { version: target || "—" });
+    } else if (ready) {
+      pct = 100;
+      text = blocked ? t("app.statusBlocked", { version: pending.version }) : t("app.statusReady", { version: pending.version });
+      if (ver) ver.textContent = `v${current} → v${pending.version}`;
+    } else if (phase === "error" && a && a.error) {
+      text = t("app.statusError", { error: trimText(a.error, 160) });
+    } else if (a && a.checkedAt && current) {
+      text = t("app.statusUpToDate", { current });
+    } else {
+      text = t("app.statusIdle", { current: current || "—" });
+    }
+    if (sub) sub.textContent = text;
+    if (prog) {
+      const showBar = phase === "downloading" || ready || installing;
+      prog.hidden = !showBar;
+      if (fill) fill.style.width = `${pct}%`;
+    }
+    const working = busy || !!state.appChecking;
+    if (btn) {
+      btn.hidden = blocked;
+      btn.disabled = !available || working || ready || installing || !!state.restartLocked;
+      btn.classList.toggle("is-busy", working);
+    }
+    if (lab) {
+      lab.textContent = phase === "downloading" ? t("app.updatingLabel") : (working ? t("app.checking") : t("app.check"));
+    }
+    if (install) {
+      install.hidden = !blocked;
+      install.disabled = !available || installing || !!state.restartLocked;
+    }
+  }
+
+  function applyAppUpdateState(next, opts = {}) {
+    if (!REAL || !next || typeof next !== "object") return;
+    const prev = state.appUpdate;
+    state.appUpdate = next;
+    if (typeof next.auto === "boolean") state.appAuto = next.auto;
+    const mustRestart = !!(next.restarting === true || next.phase === "installing" || (next.phase === "ready" && next.pending && next.pending.version && !next.autoBlocked));
+    updateRestartLock("app", mustRestart);
+    renderAppUpdateState();
+    if (opts.quiet) return;
+    const prevPhase = prev && prev.phase ? prev.phase : "";
+    const prevPending = prev && prev.pending && prev.pending.version ? String(prev.pending.version) : "";
+    if (next.phase === "ready" && next.pending && next.pending.version && !next.autoBlocked) {
+      const pv = String(next.pending.version);
+      if (prevPhase !== "ready" || prevPending !== pv) toast(t("app.toastReady", { version: pv }), "success");
+    } else if (next.phase === "error" && prevPhase !== "error" && next.error) {
+      toast(t("app.toastError", { error: trimText(next.error, 140) }), "error");
+    }
+  }
+
+  function initAppUpdate() {
+    if (!api || !api.appUpdate) return;
+    try { api.appUpdate.onState((snap) => applyAppUpdateState(snap)); } catch { }
+    try {
+      if (typeof api.appUpdate.onProgress === "function") {
+        api.appUpdate.onProgress((p) => {
+          if (!p || !state.appUpdate) return;
+          state.appUpdate = {
+            ...state.appUpdate,
+            phase: p.phase || state.appUpdate.phase,
+            progress: Number(p.percent) || 0,
+            loaded: Number(p.loaded) || 0,
+            total: Number(p.total) || 0
+          };
+          renderAppUpdateState();
+        });
+      }
+    } catch { }
+    Promise.resolve()
+      .then(() => api.appUpdate.status())
+      .then((snap) => {
+        applyAppUpdateState(snap, { quiet: true });
+        if (snap && snap.appliedVersion && !state.appAppliedNotified) {
+          state.appAppliedNotified = true;
+          window.setTimeout(() => {
+            toast(t("app.toastApplied", { version: snap.appliedVersion }), "success");
+          }, 2600);
+        }
+      })
+      .catch(() => { });
+  }
 
   function refreshAuthUi() {
     if (!REAL) return;
@@ -3813,6 +3967,51 @@
       await saveSetting({ autoCoreUpdate: next });
       toast(t(next ? "core.toastAutoOn" : "core.toastAutoOff"), "info");
     });
+    const appCheckBtn = $("#appCheckBtn");
+    if (appCheckBtn) appCheckBtn.addEventListener("click", async () => {
+      if (!api.appUpdate || state.appChecking) return;
+      const phaseNow = state.appUpdate && state.appUpdate.phase ? state.appUpdate.phase : "";
+      if (phaseNow === "checking" || phaseNow === "downloading" || phaseNow === "installing") return;
+      state.appChecking = true;
+      renderAppUpdateState();
+      let res = null;
+      try {
+        res = await api.appUpdate.check();
+      } catch (e) {
+        toast(t("app.toastError", { error: trimText(errText(e), 140) }), "error");
+      }
+      state.appChecking = false;
+      if (res) {
+        const wasIdle = res.phase === "idle" && res.checkedAt && res.current && res.current.version;
+        applyAppUpdateState(res);
+        if (wasIdle) toast(t("app.toastUpToDate", { current: res.current.version }), "info");
+        if (res.available === false) toast(t("app.statusDev"), "info");
+      } else {
+        renderAppUpdateState();
+      }
+    });
+    const appInstallBtn = $("#appInstallBtn");
+    if (appInstallBtn) appInstallBtn.addEventListener("click", async () => {
+      if (!api.appUpdate || !state.appUpdate || !state.appUpdate.pending) return;
+      appInstallBtn.disabled = true;
+      try {
+        const res = await api.appUpdate.install();
+        if (res && res.ok === false && res.error) toast(t("app.toastError", { error: trimText(res.error, 140) }), "error");
+      } catch (e) {
+        appInstallBtn.disabled = false;
+        toast(t("app.toastError", { error: trimText(errText(e), 140) }), "error");
+      }
+    });
+    const appAutoToggle = $("#appAutoToggle");
+    if (appAutoToggle) appAutoToggle.addEventListener("click", async () => {
+      const cur = state.appUpdate ? state.appUpdate.auto !== false : state.appAuto !== false;
+      const next = !cur;
+      state.appAuto = next;
+      if (state.appUpdate) state.appUpdate = { ...state.appUpdate, auto: next };
+      renderSettingsState();
+      await saveSetting({ autoAppUpdate: next });
+      toast(t(next ? "app.toastAutoOn" : "app.toastAutoOff"), "info");
+    });
 
 
     const accountModal = $("#accountModal");
@@ -3855,6 +4054,7 @@
       try { api.device.onLine(onRealInstallLine); } catch { }
     }
     initCore();
+    initAppUpdate();
     try {
       const info = await api.appInfo();
       state.appInfo = info || null;
