@@ -98,9 +98,9 @@ code{font-family:var(--mono)}
 
 .app{
   width:100%;
-  max-width:1540px;
+  max-width:calc(1540px * var(--inv-zoom));
   margin:0 auto;
-  padding:0 clamp(20px,3.2vw,50px) 128px;
+  padding:8px clamp(20px,3.2vw,50px) 132px;
   min-height:calc(100vh * var(--inv-zoom));
 }
 
@@ -519,8 +519,8 @@ code{font-family:var(--mono)}
 }
 .own-pill.is-missing i{background:#991b1b;box-shadow:0 0 6px rgba(185,28,28,.5)}
 .status-stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.r-meta--row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
-.r-meta--row .own-pill{height:19px;padding:0 8px;font-size:10.5px}
+.r-meta.r-meta--row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:4px}
+.r-meta--row .own-pill{height:20px;padding:0 9px;font-size:11px;line-height:1}
 
 .app-icon{
   position:relative;

@@ -355,7 +355,7 @@
       votes: m.votes || 700 + (id % 21000),
       free: true, icon: restoreBrandIcon(g), bundle: g.bundle || "", desc: g.desc || "",
       aliases: g.aliases || [], brand: g.brand, mono: g.mono, c1: g.c1, c2: g.c2, ink: g.ink,
-      owned: !!m.primary, primary: !!m.primary
+      owned: false, primary: false
     };
   }
   function originalApp(g) {
@@ -366,7 +366,7 @@
       size: o.size || 0, rating: o.rating || 4.4, votes: o.votes || 50000,
       free: true, icon: restoreBrandIcon(g), bundle: g.bundle || "", desc: g.desc || "",
       aliases: g.aliases || [], brand: g.brand, mono: g.mono, c1: g.c1, c2: g.c2, ink: g.ink,
-      owned: true, primary: false
+      owned: false, primary: false
     };
   }
   const RESTORE_BY_ID = new Map();
@@ -500,10 +500,12 @@
     try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch { return {}; }
   }
   const prefs = readPrefs();
+  const scaleSet = prefs.scaleSet === true && [80, 90, 100].includes(Number(prefs.scale));
 
   const state = {
     lang: prefs.lang === "en" ? "en" : "ru",
-    scale: [80, 90, 100].includes(Number(prefs.scale)) ? Number(prefs.scale) : 80,
+    scale: scaleSet ? Number(prefs.scale) : 100,
+    scaleSet,
     autoUpdate: prefs.autoUpdate !== false,
     autoInstall: prefs.autoInstall === true,
     purchaseOnDownload: prefs.purchaseOnDownload !== false,
@@ -606,7 +608,7 @@
     const seededOwned = new Set();
     PURCHASES.forEach((p) => { if (p && p.app) seededOwned.add(Number(p.app.id)); });
     const seedNames = new Set([...(SEED.purchases || []), ...(SEED.hidden || [])].map((n) => String(n || "").trim().toLowerCase()).filter(Boolean));
-    [...APPS, ...RESTORE_BY_ID.values(), ...SYNTH_APPS.values()].forEach((app) => {
+    [...APPS, ...SYNTH_APPS.values()].forEach((app) => {
       if (!app) return;
       const name = String(app.name || "").trim().toLowerCase();
       if (seedNames.has(name)) seededOwned.add(Number(app.id));
@@ -622,7 +624,7 @@
   function savePrefs() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        lang: state.lang, scale: state.scale, autoUpdate: state.autoUpdate,
+        lang: state.lang, scale: state.scale, scaleSet: state.scaleSet, autoUpdate: state.autoUpdate,
         autoInstall: state.autoInstall, purchaseOnDownload: state.purchaseOnDownload,
         view: state.view
       }));
@@ -1280,8 +1282,9 @@
 
   function setScale(value, opts = {}) {
     const n = Number(value);
-    const val = [80, 90, 100].includes(n) ? n : 80;
+    const val = [80, 90, 100].includes(n) ? n : 100;
     state.scale = val;
+    state.scaleSet = true;
     savePrefs();
     const z = val / 100;
     document.documentElement.style.zoom = String(z);
@@ -2690,7 +2693,7 @@
       if (el) el.textContent = dir || "—";
     });
     const footV = $("#footVersion");
-    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.3"}`;
+    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.4"}`;
     const footP = $("#footPlatform");
     if (footP) footP.textContent = `Electron ${(state.appInfo && state.appInfo.electron) || "—"} · Windows x64`;
   }
@@ -3464,13 +3467,6 @@
       if (!app) return;
       ownedIds.add(id);
       list.push({ app, hidden: !!raw.delisted || !!app.masked });
-    });
-    const ownedNames = new Set();
-    list.forEach((p) => { if (p.app && p.app.name) ownedNames.add(String(p.app.name).trim().toLowerCase()); });
-    [...APPS, ...RESTORE_BY_ID.values(), ...SYNTH_APPS.values()].forEach((app) => {
-      if (!app) return;
-      const nm = String(app.name || "").trim().toLowerCase();
-      if (nm && ownedNames.has(nm)) ownedIds.add(Number(app.id));
     });
     applyOwnership(ownedIds);
     PURCHASES.length = 0;
