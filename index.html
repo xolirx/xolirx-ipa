@@ -17,7 +17,7 @@
     <button class="brand" type="button" data-nav="home" aria-label="XOLIRX">
       <img src="assets/app-icon.jpg" alt="" width="30" height="30">
       <span class="brand-name">XOLIRX</span>
-      <span class="brand-tag">IPA 2.0</span>
+      <span class="brand-tag">IPA 2.1</span>
     </button>
     <div class="topbar-side">
       <span class="status" id="statusPill">
@@ -63,9 +63,10 @@
 
         <aside class="device-card" id="homeDeviceCard">
           <div class="device-top">
-            <div>
+            <div class="device-top-main">
               <div class="card-label" data-i18n="device.title">Устройство</div>
               <div class="device-name" id="homeDevName">iPhone 15 Pro</div>
+              <select class="dev-select" id="homeDevSelect" hidden aria-label="Выбор устройства" data-i18n-aria="device.selectAria"></select>
             </div>
             <div class="device-top-side">
               <span class="pill pill-teal" id="homeDevPill"><i></i><span id="homeDevState" data-i18n="device.connected">Подключено</span></span>
@@ -78,7 +79,9 @@
             <button class="kv kv-btn" id="homeAccountBtn" type="button" title="Apple ID" aria-label="Apple ID">
               <span data-i18n="device.appleId">Apple ID</span><b id="homeAccountEmail">xolirxx@gmail.com</b>
             </button>
+            <div class="kv"><span data-i18n="device.model">Модель</span><b id="homeDevModel">iPhone 15 Pro</b></div>
             <div class="kv"><span data-i18n="device.ios">iOS</span><b id="homeDevIos">18.1</b></div>
+            <div class="kv"><span data-i18n="device.battery">Батарея</span><b id="homeDevBattery">—</b></div>
             <div class="kv"><span data-i18n="device.free">Свободно</span><b><span id="freeValue">24,6 ГБ</span><span id="freeTotalWrap"> / 256 <span data-i18n="unit.gb">ГБ</span></span></b></div>
           </div>
           <div class="meter" aria-hidden="true"><span id="homeMeterFill"></span></div>
@@ -86,6 +89,10 @@
             <span id="homeUsed">Занято 231,4 ГБ</span>
             <span id="homeUsedPct">90%</span>
           </div>
+          <button class="text-link device-more" id="homeDevMore" type="button" disabled>
+            <span data-i18n="device.more">Подробнее об устройстве</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </button>
         </aside>
       </div>
 
@@ -273,6 +280,38 @@
         </div>
       </header>
 
+      <div class="queue-bar" id="queueBar">
+        <div class="queue-bar-copy">
+          <span class="queue-bar-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M4 12h16"/><path d="M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg></span>
+          <div class="queue-bar-text">
+            <div class="queue-bar-title"><span data-i18n="queue.title">Умная очередь</span><span class="pill" id="queuePill">0</span></div>
+            <div class="queue-bar-sub" id="queueSub" data-i18n="queue.sub">Загрузки идут по очереди, повторяются при сбое и продолжаются после перезапуска.</div>
+          </div>
+        </div>
+        <div class="queue-bar-controls">
+          <div class="queue-field">
+            <span data-i18n="queue.limit">Лимит скорости</span>
+            <select id="queueSpeed" aria-label="Лимит скорости" data-i18n-aria="queue.limit">
+              <option value="0" data-i18n="queue.speedOff">Без ограничения</option>
+              <option value="512" data-i18n="queue.speed512">512 КБ/с</option>
+              <option value="1024" data-i18n="queue.speed1024">1 МБ/с</option>
+              <option value="2048" data-i18n="queue.speed2048">2 МБ/с</option>
+              <option value="5120" data-i18n="queue.speed5120">5 МБ/с</option>
+              <option value="10240" data-i18n="queue.speed10240">10 МБ/с</option>
+            </select>
+          </div>
+          <div class="queue-field queue-field--narrow">
+            <span data-i18n="queue.parallel">Параллельно</span>
+            <select id="queueParallel" aria-label="Параллельные загрузки" data-i18n-aria="queue.parallelAria">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div class="dl-list" id="dlList"></div>
 
       <div class="empty" id="dlEmpty" hidden>
@@ -316,6 +355,11 @@
         </button>
       </div>
 
+      <p class="ipa-hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></svg>
+        <span data-i18n="ipa.importHint">Перетащите .ipa в окно, чтобы добавить файл в библиотеку</span>
+      </p>
+
       <div class="list-card">
         <div class="list-head list-head--ipa">
           <span data-i18n="ipa.colFile">Файл</span>
@@ -338,195 +382,427 @@
           <p class="settings-lead" data-i18n="settings.sub">Только необходимое. Всё остальное работает по умолчанию.</p>
         </header>
 
-        <div class="settings-card">
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.folderTitle">Папка для IPA</div>
-              <div class="setting-sub setting-path"><code id="setFolderPath">Documents\XOLIRX IPA</code></div>
-            </div>
-            <div class="setting-actions">
-              <button class="btn btn-ghost btn-sm" id="setFolderOpen" type="button" data-i18n="settings.openFolder">Открыть</button>
-              <button class="btn btn-soft btn-sm" id="setFolderPick" type="button" data-i18n="settings.pickFolder">Изменить</button>
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.accountTitle">Apple ID</div>
-              <div class="setting-sub" id="setAccountSub">xolirxx@gmail.com</div>
-            </div>
-            <div class="setting-actions">
-              <button class="btn btn-ghost btn-sm" id="setAccountBtn" type="button" data-i18n="settings.accountCheck">Проверить</button>
-              <button class="btn btn-ghost btn-sm" id="setLogoutBtn" type="button" data-i18n="settings.accountLogout">Выйти</button>
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.langTitle">Язык интерфейса</div>
-              <div class="setting-sub" data-i18n="settings.langSub">Русский по умолчанию, English — по переключателю.</div>
-            </div>
-            <div class="segmented" id="setLang" role="group" aria-label="Язык интерфейса" data-i18n-aria="top.langTitle">
-              <button type="button" data-lang="ru" class="active">RU</button>
-              <button type="button" data-lang="en">EN</button>
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.scaleTitle">Масштаб интерфейса</div>
-              <div class="setting-sub" data-i18n="settings.scaleSub">Компактнее на небольших экранах.</div>
-            </div>
-            <div class="segmented" id="setScale" role="group" aria-label="Масштаб интерфейса" data-i18n-aria="settings.scaleAria">
-              <button type="button" data-scale="80">80%</button>
-              <button type="button" data-scale="90">90%</button>
-              <button type="button" data-scale="100" class="active">100%</button>
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.updateTitle">Автообновление каталога</div>
-              <div class="setting-sub" data-i18n="settings.updateSub">Тихая фоновая проверка раз в 6 часов, без блокировки интерфейса.</div>
-            </div>
-            <button class="toggle active" id="autoToggle" type="button" role="switch" aria-checked="true" aria-label="Автообновление каталога" data-i18n-aria="settings.updateTitle">
-              <span></span>
+        <div class="settings-groups" id="settingsGroups">
+          <section class="settings-group is-open" data-settings-group="account">
+            <button class="settings-group-toggle" type="button" data-settings-toggle="account" aria-expanded="true" aria-controls="settingsGroupAccount">
+              <span class="settings-group-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.6"/><path d="M5 19.6a7 7 0 0 1 14 0"/></svg></span>
+              <span class="settings-group-copy">
+                <span class="settings-group-title" data-i18n="settings.group.accountTitle">Аккаунт и интерфейс</span>
+                <span class="settings-group-sub" data-i18n="settings.group.accountSub">Папка для IPA, Apple ID, язык и масштаб.</span>
+              </span>
+              <span class="settings-group-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
             </button>
-          </div>
+            <div class="settings-group-collapse" id="settingsGroupAccount">
+              <div class="settings-group-inner">
+                <div class="settings-card">
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.folderTitle">Папка для IPA</div>
+                      <div class="setting-sub setting-path"><code id="setFolderPath">Documents\XOLIRX IPA</code></div>
+                    </div>
+                    <div class="setting-actions">
+                      <button class="btn btn-ghost btn-sm" id="setFolderOpen" type="button" data-i18n="settings.openFolder">Открыть</button>
+                      <button class="btn btn-soft btn-sm" id="setFolderPick" type="button" data-i18n="settings.pickFolder">Изменить</button>
+                    </div>
+                  </div>
 
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.autoInstallTitle">Автоустановка на iPhone</div>
-              <div class="setting-sub" data-i18n="settings.autoInstallSub">Устанавливать IPA сразу после загрузки на подключённое устройство.</div>
-            </div>
-            <button class="toggle" id="autoInstallToggle" type="button" role="switch" aria-checked="false" aria-label="Автоустановка на iPhone" data-i18n-aria="settings.autoInstallTitle">
-              <span></span>
-            </button>
-          </div>
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.accountTitle">Apple ID</div>
+                      <div class="setting-sub" id="setAccountSub">xolirxx@gmail.com</div>
+                    </div>
+                    <div class="setting-actions">
+                      <button class="btn btn-ghost btn-sm" id="setAccountBtn" type="button" data-i18n="settings.accountCheck">Проверить</button>
+                      <button class="btn btn-ghost btn-sm" id="setLogoutBtn" type="button" data-i18n="settings.accountLogout">Выйти</button>
+                    </div>
+                  </div>
 
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.autoPurchaseTitle">Автопокупка при загрузке</div>
-              <div class="setting-sub" data-i18n="settings.autoPurchaseSub">Добавлять бесплатное приложение в аккаунт перед скачиванием.</div>
-            </div>
-            <button class="toggle active" id="autoPurchaseToggle" type="button" role="switch" aria-checked="true" aria-label="Автопокупка при загрузке" data-i18n-aria="settings.autoPurchaseTitle">
-              <span></span>
-            </button>
-          </div>
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.langTitle">Язык интерфейса</div>
+                      <div class="setting-sub" data-i18n="settings.langSub">Русский по умолчанию, English — по переключателю.</div>
+                    </div>
+                    <div class="segmented" id="setLang" role="group" aria-label="Язык интерфейса" data-i18n-aria="top.langTitle">
+                      <button type="button" data-lang="ru" class="active">RU</button>
+                      <button type="button" data-lang="en">EN</button>
+                    </div>
+                  </div>
 
-          <div class="setting-row" id="coreUpdateRow">
-            <div class="setting-copy">
-              <div class="setting-title-row">
-                <div class="setting-title" data-i18n="settings.coreTitle">Ядро IPA_Downloader</div>
-                <span class="pill core-pill" id="coreVersionPill"><i></i><span id="coreVersionText">v1.3.7</span></span>
+                  <div class="setting-row setting-row--scale">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.scaleTitle">Масштаб интерфейса</div>
+                      <div class="setting-sub" data-i18n="settings.scaleSub">Компактнее на небольших экранах.</div>
+                    </div>
+                    <div class="scale-control" id="setScale">
+                      <div class="scale-main">
+                        <button class="scale-step" type="button" data-scale-step="-5" aria-label="Уменьшить масштаб" data-i18n-aria="settings.scaleMinus">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>
+                        </button>
+                        <input class="scale-range" id="setScaleRange" type="range" min="25" max="150" step="5" value="100" aria-label="Масштаб интерфейса" data-i18n-aria="settings.scaleAria">
+                        <button class="scale-step" type="button" data-scale-step="5" aria-label="Увеличить масштаб" data-i18n-aria="settings.scalePlus">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/><path d="M12 6v12"/></svg>
+                        </button>
+                        <output class="scale-value" id="setScaleValue" for="setScaleRange">100%</output>
+                      </div>
+                      <div class="scale-presets" role="group" aria-label="Быстрый выбор масштаба" data-i18n-aria="settings.scalePresetsAria">
+                        <button type="button" data-scale="25">25%</button>
+                        <button type="button" data-scale="50">50%</button>
+                        <button type="button" data-scale="75">75%</button>
+                        <button type="button" data-scale="100" class="active">100%</button>
+                        <button type="button" data-scale="125">125%</button>
+                        <button type="button" data-scale="150">150%</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div class="setting-sub" id="coreUpdateSub" data-i18n="settings.coreSub">Проверяем обновления ядра в фоне. Новый релиз применится после перезапуска приложения.</div>
-              <div class="core-progress" id="coreProgress" hidden><span id="coreProgressFill"></span></div>
             </div>
-            <div class="setting-actions">
-              <button class="btn btn-ghost btn-sm" id="coreCheckBtn" type="button">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
-                <span id="coreCheckLabel" data-i18n="settings.coreCheck">Проверить</span>
-              </button>
-              <button class="btn btn-primary btn-sm" id="coreRestartBtn" type="button" hidden>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.2 6.8a7.5 7.5 0 1 0 9.6 0"/></svg>
-                <span data-i18n="settings.coreRestart">Перезапустить</span>
-              </button>
-            </div>
-          </div>
+          </section>
 
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.coreAutoTitle">Автообновление ядра</div>
-              <div class="setting-sub" data-i18n="settings.coreAutoSub">Тихо скачивать свежий релиз IPA_Downloader с GitHub в фоне. Обновление применится после перезапуска.</div>
-            </div>
-            <button class="toggle active" id="coreAutoToggle" type="button" role="switch" aria-checked="true" aria-label="Автообновление ядра" data-i18n-aria="settings.coreAutoTitle">
-              <span></span>
+          <section class="settings-group is-open" data-settings-group="downloads">
+            <button class="settings-group-toggle" type="button" data-settings-toggle="downloads" aria-expanded="true" aria-controls="settingsGroupDownloads">
+              <span class="settings-group-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></svg></span>
+              <span class="settings-group-copy">
+                <span class="settings-group-title" data-i18n="settings.group.downloadsTitle">Загрузки и установка</span>
+                <span class="settings-group-sub" data-i18n="settings.group.downloadsSub">Очередь, скорость, автоустановка и удаление IPA.</span>
+              </span>
+              <span class="settings-group-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
             </button>
-          </div>
+            <div class="settings-group-collapse" id="settingsGroupDownloads">
+              <div class="settings-group-inner">
+                <div class="settings-card">
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.autoInstallTitle">Автоустановка на iPhone</div>
+                      <div class="setting-sub" data-i18n="settings.autoInstallSub">Устанавливать IPA сразу после загрузки на подключённое устройство.</div>
+                    </div>
+                    <button class="toggle" id="autoInstallToggle" type="button" role="switch" aria-checked="false" aria-label="Автоустановка на iPhone" data-i18n-aria="settings.autoInstallTitle">
+                      <span></span>
+                    </button>
+                  </div>
 
-          <div class="setting-row" id="appUpdateRow">
-            <div class="setting-copy">
-              <div class="setting-title-row">
-                <div class="setting-title" data-i18n="settings.appTitle">Приложение XOLIRX IPA</div>
-                <span class="pill core-pill" id="appVersionPill"><i></i><span id="appVersionText">v2.0.5</span></span>
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.installDeviceTitle">Устройство для автоустановки</div>
+                      <div class="setting-sub" data-i18n="settings.installDeviceSub">Куда устанавливать IPA, если подключено несколько iPhone.</div>
+                    </div>
+                    <div class="setting-actions">
+                      <div class="setting-select">
+                        <select id="setInstallDevice" aria-label="Устройство для автоустановки" data-i18n-aria="settings.installDeviceTitle"></select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.autoDeleteTitle">Удалять IPA после установки</div>
+                      <div class="setting-sub" data-i18n="settings.autoDeleteSub">Освобождать место на диске, когда приложение успешно установлено на iPhone.</div>
+                    </div>
+                    <button class="toggle" id="autoDeleteToggle" type="button" role="switch" aria-checked="false" aria-label="Удалять IPA после установки" data-i18n-aria="settings.autoDeleteTitle">
+                      <span></span>
+                    </button>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.speedTitle">Лимит скорости загрузок</div>
+                      <div class="setting-sub" data-i18n="settings.speedSub">Ограничивает общую скорость очереди, чтобы не перегружать канал.</div>
+                    </div>
+                    <div class="setting-actions">
+                      <div class="setting-select">
+                        <select id="setSpeedLimit" aria-label="Лимит скорости загрузок" data-i18n-aria="settings.speedTitle">
+                          <option value="0" data-i18n="queue.speedOff">Без ограничения</option>
+                          <option value="512" data-i18n="queue.speed512">512 КБ/с</option>
+                          <option value="1024" data-i18n="queue.speed1024">1 МБ/с</option>
+                          <option value="2048" data-i18n="queue.speed2048">2 МБ/с</option>
+                          <option value="5120" data-i18n="queue.speed5120">5 МБ/с</option>
+                          <option value="10240" data-i18n="queue.speed10240">10 МБ/с</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.parallelTitle">Параллельные загрузки</div>
+                      <div class="setting-sub" data-i18n="settings.parallelSub">Сколько IPA скачивается одновременно. Остальные ждут в очереди.</div>
+                    </div>
+                    <div class="setting-actions">
+                      <div class="setting-select setting-select--narrow">
+                        <select id="setParallel" aria-label="Параллельные загрузки" data-i18n-aria="settings.parallelTitle">
+                          <option value="1">1</option>
+                          <option value="2">2</option>
+                          <option value="3">3</option>
+                          <option value="4">4</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.autoPurchaseTitle">Автопокупка при загрузке</div>
+                      <div class="setting-sub" data-i18n="settings.autoPurchaseSub">Добавлять бесплатное приложение в аккаунт перед скачиванием.</div>
+                    </div>
+                    <button class="toggle active" id="autoPurchaseToggle" type="button" role="switch" aria-checked="true" aria-label="Автопокупка при загрузке" data-i18n-aria="settings.autoPurchaseTitle">
+                      <span></span>
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div class="setting-sub" id="appUpdateSub" data-i18n="settings.appSub">Проверяем обновления приложения на GitHub. Новая версия скачается в фоне и установится с обязательным перезапуском.</div>
-              <div class="core-progress" id="appProgress" hidden><span id="appProgressFill"></span></div>
             </div>
-            <div class="setting-actions">
-              <button class="btn btn-ghost btn-sm" id="appCheckBtn" type="button">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
-                <span id="appCheckLabel" data-i18n="settings.appCheck">Проверить</span>
-              </button>
-              <button class="btn btn-primary btn-sm" id="appInstallBtn" type="button" hidden>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.2 6.8a7.5 7.5 0 1 0 9.6 0"/></svg>
-                <span data-i18n="settings.appInstall">Установить</span>
-              </button>
-            </div>
-          </div>
+          </section>
 
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.appAutoTitle">Автообновление приложения</div>
-              <div class="setting-sub" data-i18n="settings.appAutoSub">Скачивать свежий релиз XOLIRX IPA с GitHub и устанавливать его автоматически. После загрузки приложение перезапустится.</div>
-            </div>
-            <button class="toggle active" id="appAutoToggle" type="button" role="switch" aria-checked="true" aria-label="Автообновление приложения" data-i18n-aria="settings.appAutoTitle">
-              <span></span>
+          <section class="settings-group is-open" data-settings-group="updates">
+            <button class="settings-group-toggle" type="button" data-settings-toggle="updates" aria-expanded="true" aria-controls="settingsGroupUpdates">
+              <span class="settings-group-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg></span>
+              <span class="settings-group-copy">
+                <span class="settings-group-title" data-i18n="settings.group.updatesTitle">Обновления</span>
+                <span class="settings-group-sub" data-i18n="settings.group.updatesSub">Каталог, ядро, приложение и фоновые проверки.</span>
+              </span>
+              <span class="settings-group-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
             </button>
-          </div>
+            <div class="settings-group-collapse" id="settingsGroupUpdates">
+              <div class="settings-group-inner">
+                <div class="settings-card">
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.updateTitle">Автообновление каталога</div>
+                      <div class="setting-sub" data-i18n="settings.updateSub">Тихая фоновая проверка раз в 6 часов, без блокировки интерфейса.</div>
+                    </div>
+                    <button class="toggle active" id="autoToggle" type="button" role="switch" aria-checked="true" aria-label="Автообновление каталога" data-i18n-aria="settings.updateTitle">
+                      <span></span>
+                    </button>
+                  </div>
 
-          <div class="setting-row">
-            <div class="setting-copy">
-              <div class="setting-title" data-i18n="settings.checkTitle">Проверка сейчас</div>
-              <div class="setting-sub" id="checkStatus" data-i18n="settings.checkSub">Обновляет список приложений из kda2495/IPA_Downloader.</div>
+                  <div class="setting-row" id="coreUpdateRow">
+                    <div class="setting-copy">
+                      <div class="setting-title-row">
+                        <div class="setting-title" data-i18n="settings.coreTitle">Ядро IPA_Downloader</div>
+                        <span class="pill core-pill" id="coreVersionPill"><i></i><span id="coreVersionText">v1.3.7</span></span>
+                      </div>
+                      <div class="setting-sub" id="coreUpdateSub" data-i18n="settings.coreSub">Проверяем обновления ядра в фоне. Новый релиз применится после перезапуска приложения.</div>
+                      <div class="core-progress" id="coreProgress" hidden><span id="coreProgressFill"></span></div>
+                    </div>
+                    <div class="setting-actions">
+                      <button class="btn btn-ghost btn-sm" id="coreCheckBtn" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
+                        <span id="coreCheckLabel" data-i18n="settings.coreCheck">Проверить</span>
+                      </button>
+                      <button class="btn btn-primary btn-sm" id="coreRestartBtn" type="button" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.2 6.8a7.5 7.5 0 1 0 9.6 0"/></svg>
+                        <span data-i18n="settings.coreRestart">Перезапустить</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.coreAutoTitle">Автообновление ядра</div>
+                      <div class="setting-sub" data-i18n="settings.coreAutoSub">Тихо скачивать свежий релиз IPA_Downloader с GitHub в фоне. Обновление применится после перезапуска.</div>
+                    </div>
+                    <button class="toggle active" id="coreAutoToggle" type="button" role="switch" aria-checked="true" aria-label="Автообновление ядра" data-i18n-aria="settings.coreAutoTitle">
+                      <span></span>
+                    </button>
+                  </div>
+
+                  <div class="setting-row" id="appUpdateRow">
+                    <div class="setting-copy">
+                      <div class="setting-title-row">
+                        <div class="setting-title" data-i18n="settings.appTitle">Приложение XOLIRX IPA</div>
+                        <span class="pill core-pill" id="appVersionPill"><i></i><span id="appVersionText">v2.1.0</span></span>
+                      </div>
+                      <div class="setting-sub" id="appUpdateSub" data-i18n="settings.appSub">Проверяем обновления приложения на GitHub. Новая версия скачается в фоне и установится с обязательным перезапуском.</div>
+                      <div class="core-progress" id="appProgress" hidden><span id="appProgressFill"></span></div>
+                    </div>
+                    <div class="setting-actions">
+                      <button class="btn btn-ghost btn-sm" id="appCheckBtn" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
+                        <span id="appCheckLabel" data-i18n="settings.appCheck">Проверить</span>
+                      </button>
+                      <button class="btn btn-primary btn-sm" id="appInstallBtn" type="button" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.2 6.8a7.5 7.5 0 1 0 9.6 0"/></svg>
+                        <span data-i18n="settings.appInstall">Установить</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.appAutoTitle">Автообновление приложения</div>
+                      <div class="setting-sub" data-i18n="settings.appAutoSub">Скачивать свежий релиз XOLIRX IPA с GitHub и устанавливать его автоматически. После загрузки приложение перезапустится.</div>
+                    </div>
+                    <button class="toggle active" id="appAutoToggle" type="button" role="switch" aria-checked="true" aria-label="Автообновление приложения" data-i18n-aria="settings.appAutoTitle">
+                      <span></span>
+                    </button>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.bgChecksTitle">Фоновые проверки обновлений</div>
+                      <div class="setting-sub" data-i18n="settings.bgChecksSub">Периодически проверять ядро и приложение в фоне. Ручные проверки работают всегда.</div>
+                    </div>
+                    <button class="toggle active" id="bgChecksToggle" type="button" role="switch" aria-checked="true" aria-label="Фоновые проверки обновлений" data-i18n-aria="settings.bgChecksTitle">
+                      <span></span>
+                    </button>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.checkTitle">Проверка сейчас</div>
+                      <div class="setting-sub" id="checkStatus" data-i18n="settings.checkSub">Обновляет список приложений из kda2495/IPA_Downloader.</div>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" id="checkBtn" type="button">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
+                      <span id="checkBtnLabel" data-i18n="settings.checkBtn">Проверить</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <button class="btn btn-ghost btn-sm" id="checkBtn" type="button">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
-              <span id="checkBtnLabel" data-i18n="settings.checkBtn">Проверить</span>
+          </section>
+
+          <section class="settings-group" data-settings-group="system">
+            <button class="settings-group-toggle" type="button" data-settings-toggle="system" aria-expanded="false" aria-controls="settingsGroupSystem">
+              <span class="settings-group-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="12" rx="2.5"/><path d="M8.5 20h7"/><path d="M12 16.5V20"/></svg></span>
+              <span class="settings-group-copy">
+                <span class="settings-group-title" data-i18n="settings.group.systemTitle">Система</span>
+                <span class="settings-group-sub" data-i18n="settings.group.systemSub">Автозапуск, трей и уведомления Windows.</span>
+              </span>
+              <span class="settings-group-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
             </button>
-          </div>
+            <div class="settings-group-collapse" id="settingsGroupSystem">
+              <div class="settings-group-inner">
+                <div class="settings-card">
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.launchTitle">Запускать при входе в Windows</div>
+                      <div class="setting-sub" data-i18n="settings.launchSub">Автозапуск свёрнутого приложения вместе с системой.</div>
+                    </div>
+                    <button class="toggle" id="launchToggle" type="button" role="switch" aria-checked="false" aria-label="Запускать при входе в Windows" data-i18n-aria="settings.launchTitle">
+                      <span></span>
+                    </button>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.trayTitle">Сворачивать в трей</div>
+                      <div class="setting-sub" data-i18n="settings.traySub">Кнопка закрытия прячет окно в системный трей. Загрузки и автоустановка продолжают работать.</div>
+                    </div>
+                    <button class="toggle" id="trayToggle" type="button" role="switch" aria-checked="false" aria-label="Сворачивать в трей" data-i18n-aria="settings.trayTitle">
+                      <span></span>
+                    </button>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-title" data-i18n="settings.notifyTitle">Уведомления Windows</div>
+                      <div class="setting-sub" data-i18n="settings.notifySub">Сообщать о новых версиях, завершённых загрузках и установке, когда окно свёрнуто.</div>
+                    </div>
+                    <button class="toggle active" id="notifyToggle" type="button" role="switch" aria-checked="true" aria-label="Уведомления Windows" data-i18n-aria="settings.notifyTitle">
+                      <span></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-group settings-group--doctor" data-settings-group="diagnostics" id="doctorCard" aria-labelledby="doctorTitle">
+            <button class="settings-group-toggle" type="button" data-settings-toggle="diagnostics" aria-expanded="false" aria-controls="settingsGroupDiagnostics">
+              <span class="settings-group-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12h4l2.2-5.4 4.1 10.8 2.4-5.4h4.3"/></svg></span>
+              <span class="settings-group-copy">
+                <span class="settings-group-title" id="doctorTitle" data-i18n="doctor.title">Доктор</span>
+                <span class="settings-group-sub" data-i18n="doctor.sub">Проверяет ipatool, ядро, драйверы iPhone, Apple Store, GitHub и папку загрузок.</span>
+              </span>
+              <span class="pill settings-group-pill" id="doctorPill"><i></i><span id="doctorPillText">—</span></span>
+              <span class="settings-group-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <div class="settings-group-collapse" id="settingsGroupDiagnostics">
+              <div class="settings-group-inner">
+                <div class="settings-group-content doctor-body">
+                  <div class="doctor-list" id="doctorList"></div>
+                  <div class="doctor-foot">
+                    <button class="btn btn-soft btn-sm" id="doctorFixBtn" type="button" hidden>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a3.5 3.5 0 0 0-4.6 4.6L4.5 16.5V19.5h3l5.4-5.4a3.5 3.5 0 0 0 4.6-4.6l-2.2 2.2-2-2z"/></svg>
+                      <span data-i18n="doctor.fix">Исправить</span>
+                    </button>
+                    <button class="btn btn-ghost btn-sm" id="doctorRunBtn" type="button">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
+                      <span data-i18n="doctor.run">Проверить</span>
+                    </button>
+                    <button class="btn btn-ghost btn-sm" id="doctorExportBtn" type="button">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></svg>
+                      <span data-i18n="doctor.export">Экспорт лога</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-group settings-group--about" data-settings-group="about" aria-labelledby="aboutGroupTitle">
+            <button class="settings-group-toggle" type="button" data-settings-toggle="about" aria-expanded="false" aria-controls="settingsGroupAbout">
+              <span class="settings-group-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".8" fill="currentColor" stroke="none"/></svg></span>
+              <span class="settings-group-copy">
+                <span class="settings-group-title" id="aboutGroupTitle" data-i18n="settings.group.aboutTitle">О программе</span>
+                <span class="settings-group-sub" data-i18n="settings.group.aboutSub">Автор, поддержка проекта и полезные ссылки.</span>
+              </span>
+              <span class="settings-group-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <div class="settings-group-collapse" id="settingsGroupAbout">
+              <div class="settings-group-inner">
+                <div class="settings-group-content about-content">
+                  <div class="about-top">
+                    <span class="about-avatar"><img src="assets/avatar.jpg" alt="xolirx" width="72" height="72"></span>
+                    <div class="about-who">
+                      <div class="eyebrow" data-i18n="about.eyebrow">Автор</div>
+                      <h2 id="aboutName">xolirx</h2>
+                      <p class="about-role" data-i18n="about.role">Автор XOLIRX IPA · дизайн и разработка</p>
+                    </div>
+                    <a class="btn btn-primary about-support" href="https://finance.ozon.ru/apps/sbp/ozonbankpay/019b8af5-2537-73a7-b8f5-7b715ff19de5" target="_blank" rel="noopener noreferrer">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+                      <span data-i18n="about.support">Поддержать проект</span>
+                    </a>
+                  </div>
+                  <div class="about-body">
+                    <p class="about-text" data-i18n="about.text">XOLIRX IPA 2.1 — минимальная оболочка для IPA_Downloader: каталог App Store, поиск банков и сервисов по маскам, восстановление покупок, умная очередь загрузок, библиотека IPA и установка на iPhone через libimobiledevice.</p>
+                    <div class="about-links">
+                      <a class="about-link" href="https://t.me/xolirx" target="_blank" rel="noopener noreferrer">
+                        <span class="about-link-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3.8 10.2 14.6"/><path d="M21 3.8 14.4 21l-4.2-6.4L3.8 10.4z"/></svg></span>
+                        <span class="about-link-copy">
+                          <b>Telegram</b>
+                          <span>@xolirx</span>
+                        </span>
+                        <span class="about-link-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></span>
+                      </a>
+                      <a class="about-link" href="https://t.me/xolirxxx" target="_blank" rel="noopener noreferrer">
+                        <span class="about-link-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4"/><path d="M16.2 16.2a6 6 0 0 0 0-8.4"/><path d="M5 5a10 10 0 0 0 0 14"/><path d="M19 19a10 10 0 0 0 0-14"/></svg></span>
+                        <span class="about-link-copy">
+                          <b data-i18n="about.channel">Telegram-канал</b>
+                          <span>@xolirxxx</span>
+                        </span>
+                        <span class="about-link-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></span>
+                      </a>
+                      <button class="about-link about-link--btn" type="button" id="copyReleaseBtn">
+                        <span class="about-link-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></svg></span>
+                        <span class="about-link-copy">
+                          <b data-i18n="about.releaseTitle">Релизы на GitHub</b>
+                          <span data-i18n="about.releaseSub">Скопировать ссылку на последний релиз</span>
+                        </span>
+                        <span class="about-link-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/></svg></span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
-
-        <section class="about-card" aria-labelledby="aboutName">
-          <div class="about-top">
-            <span class="about-avatar"><img src="assets/avatar.jpg" alt="xolirx" width="72" height="72"></span>
-            <div class="about-who">
-              <div class="eyebrow" data-i18n="about.eyebrow">Автор</div>
-              <h2 id="aboutName">xolirx</h2>
-              <p class="about-role" data-i18n="about.role">Автор XOLIRX IPA · дизайн и разработка</p>
-            </div>
-            <a class="btn btn-primary about-support" href="https://finance.ozon.ru/apps/sbp/ozonbankpay/019b8af5-2537-73a7-b8f5-7b715ff19de5" target="_blank" rel="noopener noreferrer">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
-              <span data-i18n="about.support">Поддержать проект</span>
-            </a>
-          </div>
-          <div class="about-body">
-            <p class="about-text" data-i18n="about.text">XOLIRX IPA 2.0 — минимальная оболочка для IPA_Downloader: каталог App Store, поиск банков и сервисов по маскам, восстановление покупок, библиотека IPA и установка на iPhone через libimobiledevice.</p>
-            <div class="about-links">
-              <a class="about-link" href="https://t.me/xolirx" target="_blank" rel="noopener noreferrer">
-                <span class="about-link-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3.8 10.2 14.6"/><path d="M21 3.8 14.4 21l-4.2-6.4L3.8 10.4z"/></svg></span>
-                <span class="about-link-copy">
-                  <b>Telegram</b>
-                  <span>@xolirx</span>
-                </span>
-                <span class="about-link-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></span>
-              </a>
-              <a class="about-link" href="https://t.me/xolirxxx" target="_blank" rel="noopener noreferrer">
-                <span class="about-link-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4"/><path d="M16.2 16.2a6 6 0 0 0 0-8.4"/><path d="M5 5a10 10 0 0 0 0 14"/><path d="M19 19a10 10 0 0 0 0-14"/></svg></span>
-                <span class="about-link-copy">
-                  <b data-i18n="about.channel">Telegram-канал</b>
-                  <span>@xolirxxx</span>
-                </span>
-                <span class="about-link-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></span>
-              </a>
-            </div>
-          </div>
-        </section>
 
         <div class="settings-foot">
           <img src="assets/app-icon.jpg" alt="" width="20" height="20">
-          <span id="footVersion">XOLIRX IPA 2.0.5</span>
+          <span id="footVersion">XOLIRX IPA 2.1.0</span>
           <i></i>
           <span id="footPlatform">Electron · Windows x64</span>
           <i></i>
@@ -606,6 +882,8 @@
           <div class="modal-pills">
             <span class="pill pill-teal modal-genre" id="modalGenre"></span>
             <span class="pill modal-tag" id="modalTag" hidden></span>
+            <span class="pill modal-compat" id="modalCompat" hidden></span>
+            <span class="pill modal-compat" id="modalInstalled" hidden></span>
             <span class="own-pill" id="modalOwn"></span>
           </div>
         </div>
@@ -624,6 +902,34 @@
         <div><span data-i18n="modal.size">Размер</span><b id="modalSize"></b></div>
         <div><span data-i18n="modal.rating">Рейтинг</span><b id="modalRating"></b></div>
         <div><span data-i18n="modal.votes">Оценок</span><b id="modalVotes"></b></div>
+      </div>
+      <div class="share-panel">
+        <div class="share-head">
+          <span class="share-title" data-i18n="share.title">Поделиться</span>
+          <span class="share-sub" data-i18n="share.sub">Нажмите на плитку, чтобы скопировать</span>
+        </div>
+        <div class="share-grid">
+          <button class="share-tile" type="button" data-share="link">
+            <span class="share-label" data-i18n="share.link">Ссылка App Store</span>
+            <span class="share-value" id="shareLink">—</span>
+          </button>
+          <button class="share-tile" type="button" data-share="bundle">
+            <span class="share-label" data-i18n="share.bundle">Bundle ID</span>
+            <span class="share-value" id="shareBundle">—</span>
+          </button>
+          <button class="share-tile" type="button" data-share="version">
+            <span class="share-label" data-i18n="share.version">Версия</span>
+            <span class="share-value share-value--mono" id="shareVersion">—</span>
+          </button>
+          <button class="share-tile" type="button" data-share="size">
+            <span class="share-label" data-i18n="share.size">Размер</span>
+            <span class="share-value share-value--mono" id="shareSize">—</span>
+          </button>
+        </div>
+        <button class="btn btn-ghost btn-sm share-all" type="button" data-share="all">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/></svg>
+          <span data-i18n="share.copyAll">Скопировать всё</span>
+        </button>
       </div>
       <button class="btn btn-primary btn-block" id="modalDownload" type="button">
         <span class="modal-btn-ico" id="modalBtnIco"></span>
@@ -667,24 +973,24 @@
       <p class="modal-desc" data-i18n="login.desc">Войдите в Apple ID, чтобы загружать IPA из истории покупок и устанавливать приложения на iPhone. Пароль передаётся только ipatool и не сохраняется приложением.</p>
       <form class="login-form" id="loginForm" autocomplete="off" novalidate>
         <div class="login-fields" id="loginCreds">
-          <label class="field">
-            <span data-i18n="login.emailLabel">Apple ID · email</span>
-            <span class="login-input-wrap">
-              <span class="login-input-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/></svg></span>
-              <input id="loginEmail" type="email" autocomplete="username" placeholder="you@example.com" required>
-            </span>
-          </label>
-          <label class="field">
-            <span data-i18n="login.passwordLabel">Пароль</span>
-            <span class="login-input-wrap">
-              <span class="login-input-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></svg></span>
+          <div class="field login-field">
+            <label class="field-label" for="loginEmail" data-i18n="login.emailLabel">Apple ID · email</label>
+            <div class="login-input-wrap" data-login-focus="loginEmail">
+              <span class="login-input-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/></svg></span>
+              <input id="loginEmail" type="email" autocomplete="username" inputmode="email" spellcheck="false" autocapitalize="off" placeholder="you@example.com" required>
+            </div>
+          </div>
+          <div class="field login-field">
+            <label class="field-label" for="loginPassword" data-i18n="login.passwordLabel">Пароль</label>
+            <div class="login-input-wrap" data-login-focus="loginPassword">
+              <span class="login-input-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></svg></span>
               <input id="loginPassword" class="login-pass-input" type="password" autocomplete="current-password" placeholder="Пароль Apple ID" required>
               <button class="login-eye" type="button" data-login-eye aria-label="Показать пароль" data-i18n-aria="login.showPass" aria-pressed="false">
                 <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
                 <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6 0 9.5 7 9.5 7a16 16 0 0 1-3.1 4"/><path d="M6.3 7.6A15.6 15.6 0 0 0 2.5 12s3.5 7 9.5 7a9.9 9.9 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
               </button>
-            </span>
-          </label>
+            </div>
+          </div>
         </div>
         <div class="login-code-step" id="loginCodeWrap" hidden>
           <div class="login-code-head">
@@ -694,10 +1000,10 @@
               <span data-i18n="login.codeHint">Введите 6 цифр из уведомления на доверенном устройстве Apple.</span>
             </div>
           </div>
-          <label class="field">
-            <span data-i18n="login.codeLabel">Код двухфакторной аутентификации</span>
+          <div class="field login-field">
+            <label class="field-label" for="loginCode" data-i18n="login.codeLabel">Код двухфакторной аутентификации</label>
             <input id="loginCode" class="login-code-input" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" maxlength="6">
-          </label>
+          </div>
           <button class="login-back" id="loginCodeBack" type="button" data-login-back>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
             <span data-i18n="login.back">Изменить Apple ID или пароль</span>
@@ -746,6 +1052,88 @@
     </div>
   </div>
 
+  <div class="modal confirm-modal" id="confirmModal" hidden>
+    <div class="modal-backdrop" data-confirm-cancel></div>
+    <div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText" tabindex="-1">
+      <div class="confirm-head">
+        <span class="confirm-ico" id="confirmIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 5 6v5.7c0 4.3 2.9 7.4 7 9.1 4.1-1.7 7-4.8 7-9.1V6z"/><path d="M9.2 12.1 11 14l3.9-4"/></svg>
+        </span>
+        <div class="confirm-copy">
+          <div class="eyebrow" id="confirmEyebrow" data-i18n="confirm.eyebrow">Подтверждение</div>
+          <h2 id="confirmTitle">Выйти из Apple ID?</h2>
+        </div>
+      </div>
+      <p class="confirm-text" id="confirmText"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" id="confirmCancel" type="button" data-confirm-cancel data-i18n="confirm.cancel">Отмена</button>
+        <button class="btn btn-danger" id="confirmOk" type="button">Выйти</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="deviceModal" hidden>
+    <div class="modal-backdrop" data-device-close></div>
+    <div class="modal-card modal-card--wide device-modal-card" role="dialog" aria-modal="true" aria-labelledby="devModalName" tabindex="-1">
+      <button class="icon-btn modal-x" type="button" data-device-close aria-label="Закрыть" data-i18n-aria="modal.close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></svg>
+      </button>
+      <div class="device-modal-head">
+        <span class="login-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M10.5 5.4h3"/><path d="M11 18.2h2"/></svg></span>
+        <div class="device-modal-copy">
+          <div class="eyebrow" data-i18n="device.modalEyebrow">Подключённое устройство</div>
+          <h2 id="devModalName">iPhone</h2>
+          <div class="device-modal-pills">
+            <span class="pill pill-teal" id="devModalPill"><i></i><span data-i18n="device.connected">Подключено</span></span>
+            <span class="pill" id="devModalModelPill">—</span>
+          </div>
+        </div>
+        <button class="icon-btn device-refresh device-modal-refresh" id="devModalRefresh" type="button" title="Обновить данные" aria-label="Обновить данные" data-i18n-title="device.refresh" data-i18n-aria="device.refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg>
+        </button>
+      </div>
+      <div class="device-stats">
+        <div><span data-i18n="device.ios">iOS</span><b id="devModalIos">—</b></div>
+        <div><span data-i18n="device.model">Модель</span><b id="devModalModel">—</b></div>
+        <div><span data-i18n="device.battery">Батарея</span><b id="devModalBattery">—</b></div>
+        <div><span data-i18n="device.storage">Память</span><b id="devModalStorage">—</b></div>
+      </div>
+      <div class="device-storage-meter">
+        <div class="meter" aria-hidden="true"><span id="devModalMeterFill"></span></div>
+        <div class="meter-caption">
+          <span id="devModalUsed">—</span>
+          <span id="devModalUsedPct">—</span>
+        </div>
+      </div>
+      <button class="device-udid" id="devModalUdidBtn" type="button" title="Скопировать UDID" data-i18n-title="device.copyUdid">
+        <span class="device-udid-label">UDID</span>
+        <code id="devModalUdid">—</code>
+        <span class="device-udid-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/></svg></span>
+      </button>
+      <div class="device-apps">
+        <div class="device-apps-head">
+          <div class="device-apps-title">
+            <span data-i18n="device.appsTitle">Установленные приложения</span>
+            <span class="pill" id="devAppsMeta">0</span>
+          </div>
+          <label class="search device-apps-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <input id="devAppsSearch" type="search" autocomplete="off" placeholder="Поиск по названию или Bundle ID" data-i18n-ph="device.appsSearchPh" aria-label="Поиск приложений" data-i18n-aria="device.appsSearchAria">
+          </label>
+        </div>
+        <div class="device-apps-list" id="devAppsList"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
+  <div class="drop-card">
+    <span class="drop-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></svg></span>
+    <b data-i18n="drop.title">Отпустите, чтобы добавить IPA</b>
+    <span data-i18n="drop.sub">Файл будет скопирован в папку загрузок. При подключённом iPhone установка начнётся сразу.</span>
+  </div>
 </div>
 
 <div class="toast-stack" id="toastStack" role="region" aria-live="polite" aria-label="Уведомления" data-i18n-aria="toast.region"></div>

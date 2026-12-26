@@ -85,4 +85,47 @@ function reveal(file) {
   }
 }
 
-module.exports = { list, outputPath, remove, reveal, parseIpaName, safeName };
+function uniqueInDir(dir, baseName) {
+  const parsed = path.parse(baseName);
+  let dest = path.join(dir, baseName);
+  let i = 2;
+  while (fs.existsSync(dest)) {
+    dest = path.join(dir, `${parsed.name}_${i}${parsed.ext}`);
+    i += 1;
+  }
+  return dest;
+}
+
+function importFile(file) {
+  try {
+    const src = path.resolve(String(file || ""));
+    if (!src || !fs.existsSync(src)) return { ok: false, error: "Файл не найден" };
+    let stat = null;
+    try { stat = fs.statSync(src); } catch { stat = null; }
+    if (!stat || !stat.isFile()) return { ok: false, error: "Это не файл" };
+    if (!/\.ipa$/i.test(src)) return { ok: false, error: "Поддерживаются только файлы .ipa" };
+    const dir = path.resolve(settings.downloadsDir());
+    fs.mkdirSync(dir, { recursive: true });
+    const srcDir = path.dirname(src);
+    if (srcDir.toLowerCase() === dir.toLowerCase()) {
+      return {
+        ok: true,
+        existing: true,
+        file: src,
+        name: path.basename(src),
+        size: +(stat.size / 1048576).toFixed(1),
+        meta: parseIpaName(src)
+      };
+    }
+    const baseName = path.basename(src).replace(/[\\/:*?"<>|]+/g, " ").trim() || "app.ipa";
+    const dest = uniqueInDir(dir, baseName);
+    fs.copyFileSync(src, dest);
+    let size = 0;
+    try { size = +(fs.statSync(dest).size / 1048576).toFixed(1); } catch { size = +(stat.size / 1048576).toFixed(1); }
+    return { ok: true, existing: false, file: dest, name: path.basename(dest), size, meta: parseIpaName(dest) };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message ? e.message : e) };
+  }
+}
+
+module.exports = { list, outputPath, remove, reveal, importFile, parseIpaName, safeName };

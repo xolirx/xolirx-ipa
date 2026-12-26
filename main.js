@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, net } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, net, Tray, Notification, clipboard, nativeImage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -12,18 +12,165 @@ const coreUpdate = require("./backend/core-update");
 const appUpdate = require("./backend/app-update");
 const icons = require("./backend/icons");
 const proc = require("./backend/proc");
+const queue = require("./backend/queue");
+const doctor = require("./backend/doctor");
+const throttle = require("./backend/throttle");
 
 let win = null;
+let tray = null;
 let autoCoreTimer = null;
 let autoAppTimer = null;
 let quitting = false;
+const startHidden = process.argv.includes("--hidden");
 const RESTART_BLOCK = { ok: false, error: "Приложение перезапускается для применения обновления", restarting: true };
 const guardRestart = () => quitting || coreUpdate.isRestarting() || appUpdate.isRestarting();
+const notified = { core: "", app: "", tray: false };
+
+function isEn() {
+  try { return settings.load().lang === "en"; } catch { return false; }
+}
+
+function trimText(value, n = 180) {
+  const s = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+
+function versionNewer(a, b) {
+  const pa = String(a || "").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+  const pb = String(b || "").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i += 1) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) {
     win.webContents.send(channel, payload);
   }
+}
+
+function showWindow() {
+  try {
+    if (!win || win.isDestroyed()) {
+      createWindow();
+      return;
+    }
+    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) win.show();
+    win.focus();
+    if (tray) tray.setToolTip("XOLIRX IPA");
+  } catch { }
+}
+
+function quitApp() {
+  quitting = true;
+  try { app.quit(); } catch { }
+}
+
+function notify(title, body) {
+  try {
+    if (settings.load().notifications === false) return;
+    if (!Notification.isSupported()) return;
+    const n = new Notification({
+      title: String(title || "XOLIRX IPA"),
+      body: String(body || ""),
+      icon: trayIconPath(),
+      silent: false
+    });
+    n.on("click", () => showWindow());
+    n.show();
+  } catch { }
+}
+
+function trayIconPath() {
+  const ico = path.join(__dirname, "assets", "icon.ico");
+  try {
+    if (fs.existsSync(ico)) return ico;
+  } catch { }
+  return path.join(__dirname, "assets", "icon-64.png");
+}
+
+function trayImage() {
+  try {
+    const img = nativeImage.createFromPath(trayIconPath());
+    if (!img.isEmpty()) return img.resize({ width: 16, height: 16 });
+  } catch { }
+  try {
+    return nativeImage.createFromPath(path.join(__dirname, "assets", "icon.png"));
+  } catch { return nativeImage.createEmpty(); }
+}
+
+function refreshTray() {
+  if (!tray || tray.isDestroyed()) return;
+  const en = isEn();
+  const items = [
+    { label: en ? "Open XOLIRX IPA" : "Открыть XOLIRX IPA", click: () => showWindow() },
+    {
+      label: en ? "Downloads" : "Загрузки",
+      click: () => {
+        showWindow();
+        send("app:navigate", "downloads");
+      }
+    },
+    { type: "separator" },
+    {
+      label: en ? "Check for updates" : "Проверить обновления",
+      click: () => {
+        showWindow();
+        checkAllUpdates();
+      }
+    },
+    { type: "separator" },
+    { label: en ? "Quit" : "Выход", click: () => quitApp() }
+  ];
+  try {
+    tray.setToolTip("XOLIRX IPA");
+    tray.setContextMenu(Menu.buildFromTemplate(items));
+  } catch { }
+}
+
+function createTray() {
+  if (tray && !tray.isDestroyed()) return;
+  try {
+    tray = new Tray(trayImage());
+    tray.on("click", () => showWindow());
+    tray.on("double-click", () => showWindow());
+    refreshTray();
+  } catch (e) {
+    logger.log("tray", "create failed: " + String(e && e.message ? e.message : e));
+    tray = null;
+  }
+}
+
+function checkAllUpdates() {
+  if (guardRestart()) return;
+  try { coreUpdate.checkNow().catch(() => { }); } catch { }
+  try { appUpdate.checkNow().catch(() => { }); } catch { }
+}
+
+function applyLoginItem(enabled) {
+  if (!app.isPackaged) return;
+  try {
+    if (process.platform === "win32") {
+      app.setLoginItemSettings({ openAtLogin: !!enabled, path: process.execPath, args: ["--hidden"] });
+    } else {
+      app.setLoginItemSettings({ openAtLogin: !!enabled });
+    }
+  } catch { }
+}
+
+function notifyTrayHint() {
+  if (notified.tray) return;
+  notified.tray = true;
+  const en = isEn();
+  notify(
+    en ? "XOLIRX IPA is still running" : "XOLIRX IPA свёрнута в трей",
+    en ? "Downloads and auto-install keep working. Click the tray icon to open." : "Загрузки и автоустановка продолжают работать. Нажмите на значок в трее, чтобы открыть."
+  );
 }
 
 function createWindow() {
@@ -56,13 +203,24 @@ function createWindow() {
   win.loadFile(path.join(__dirname, "index.html"));
 
   win.once("ready-to-show", () => {
-    win.show();
+    if (!win) return;
+    if (!startHidden || !tray) win.show();
   });
 
-  win.on("close", () => {
+  win.on("close", (e) => {
     if (!win) return;
-    const b = win.getBounds();
-    settings.save({ lastWindow: b });
+    try {
+      const b = win.getBounds();
+      settings.save({ lastWindow: b });
+    } catch { }
+    if (quitting || coreUpdate.isRestarting() || appUpdate.isRestarting()) return;
+    try {
+      if (settings.load().minimizeToTray) {
+        e.preventDefault();
+        win.hide();
+        notifyTrayHint();
+      }
+    } catch { }
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -82,6 +240,86 @@ function createWindow() {
   });
 }
 
+function onQueueEvent(ev) {
+  try { send("queue:event", ev); } catch { }
+  if (!ev || !ev.job) return;
+  try {
+    const active = !!(win && !win.isDestroyed() && win.isVisible() && win.isFocused() && !win.isMinimized());
+    if (active || settings.load().notifications === false) return;
+    const en = isEn();
+    const name = ev.job.name || (en ? "App" : "Приложение");
+    if (ev.type === "done" && !ev.auto) {
+      notify(
+        en ? `Download complete · ${name}` : `Загрузка завершена · ${name}`,
+        en ? "IPA is saved to the downloads folder." : "IPA сохранён в папку загрузок."
+      );
+    } else if (ev.type === "error") {
+      notify(
+        en ? `Download failed · ${name}` : `Ошибка загрузки · ${name}`,
+        trimText(ev.job.error || "—", 160)
+      );
+    } else if (ev.type === "installed") {
+      const dev = ev.job.deviceName || ev.job.targetUdid || "iPhone";
+      notify(
+        en ? `Installed · ${name}` : `Установлено · ${name}`,
+        en ? `Device: ${dev}` : `Устройство: ${dev}`
+      );
+    } else if (ev.type === "install-error") {
+      const err = ev.error || ev.job.installError || "";
+      if (err === "no-device") {
+        notify(
+          en ? `Install skipped · ${name}` : `Установка пропущена · ${name}`,
+          en ? "No iPhone is connected." : "iPhone не подключён."
+        );
+      } else if (err && err !== "no-file") {
+        notify(en ? `Install failed · ${name}` : `Ошибка установки · ${name}`, trimText(err, 160));
+      }
+    }
+  } catch { }
+}
+
+function maybeNotifyCore(snap) {
+  try {
+    if (!snap || !snap.latest || !snap.latest.version) return;
+    const latest = String(snap.latest.version);
+    const current = String((snap.current && snap.current.version) || "");
+    if (!current || !versionNewer(latest, current)) return;
+    const key = `${latest}:${current}`;
+    if (notified.core === key) return;
+    notified.core = key;
+    const en = isEn();
+    notify(
+      en ? `Core update ${latest} is available` : `Доступно обновление ядра ${latest}`,
+      en ? `Installed ${current}. It will be applied after restart.` : `Установлено ${current}. Обновление применится после перезапуска.`
+    );
+  } catch { }
+}
+
+function maybeNotifyApp(snap) {
+  try {
+    if (!snap || !snap.available) return;
+    const latest = String((snap.latest && snap.latest.version) || "");
+    const current = String((snap.current && snap.current.version) || "");
+    if (!latest || !current || !versionNewer(latest, current)) return;
+    const key = `${latest}:${current}`;
+    if (notified.app === key) return;
+    notified.app = key;
+    const en = isEn();
+    notify(
+      en ? `XOLIRX IPA update ${latest} is available` : `Доступно обновление XOLIRX IPA ${latest}`,
+      en ? `Installed ${current}. The app will update automatically.` : `Установлено ${current}. Приложение обновится автоматически.`
+    );
+  } catch { }
+}
+
+function applySettingsPatch(patch, saved) {
+  try {
+    if (patch && (patch.maxParallel != null || patch.speedLimitKBps != null)) queue.onSettings(patch);
+    if (patch && patch.launchAtLogin != null) applyLoginItem(!!saved.launchAtLogin);
+    if (patch && (patch.lang != null || patch.minimizeToTray != null)) refreshTray();
+  } catch { }
+}
+
 function registerIpc() {
   ipcMain.handle("net:fetchText", async (_e, { url } = {}) => {
     let target;
@@ -99,7 +337,7 @@ function registerIpc() {
     try {
       const res = await net.fetch(target.href, {
         signal: ctrl.signal,
-        headers: { "User-Agent": "XOLIRX-IPA/2.0" },
+        headers: { "User-Agent": "XOLIRX-IPA/2.1" },
         cache: "no-store"
       });
       const text = await res.text();
@@ -121,6 +359,15 @@ function registerIpc() {
     binDir: path.dirname(ipatoolPath()),
     loggedIn: (await ipatool.authInfo()).ok
   }));
+
+  ipcMain.handle("app:copy", (_e, { text } = {}) => {
+    try {
+      clipboard.writeText(String(text == null ? "" : text));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
+  });
 
   ipcMain.handle("auth:info", () => ipatool.authInfo());
   ipcMain.handle("auth:login", (_e, { email, password, code }) => {
@@ -200,9 +447,13 @@ function registerIpc() {
     return { ok: res.ok, apps, count: apps.length, storefront: country, error: res.error, loggedIn: info.ok };
   });
 
-  ipcMain.handle("versions:list", async (_e, { appId, bundle }) => {
+  ipcMain.handle("versions:list", async (_e, { appId, bundle, prefetch } = {}) => {
     if (guardRestart()) return RESTART_BLOCK;
-    const r = await ipatool.versionsWithMeta(appId, bundle, 8);
+    const id = Number(appId) || 0;
+    const r = await ipatool.versionsWithMeta(id, bundle, 8, {
+      background: !!prefetch,
+      onFresh: (fresh) => send("versions:updated", { appId: id, result: fresh })
+    });
     return r;
   });
 
@@ -258,6 +509,48 @@ function registerIpc() {
     return { ok: ipatool.cancel(jobId) };
   });
 
+  ipcMain.handle("queue:state", () => {
+    try {
+      return { ok: true, ...queue.getState() };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e), jobs: [], active: 0, maxParallel: 2, speedLimitKBps: 0 };
+    }
+  });
+  ipcMain.handle("queue:add", (_e, opts = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    try {
+      return queue.add(opts || {});
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
+  });
+  ipcMain.handle("queue:pause", (_e, { id } = {}) => {
+    try { return queue.pause(id); } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  });
+  ipcMain.handle("queue:resume", (_e, { id } = {}) => {
+    try { return queue.resume(id); } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  });
+  ipcMain.handle("queue:retry", (_e, { id } = {}) => {
+    try { return queue.retry(id); } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  });
+  ipcMain.handle("queue:remove", (_e, { id } = {}) => {
+    try { return queue.remove(id); } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  });
+  ipcMain.handle("queue:clearDone", () => {
+    try { return queue.clearDone(); } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  });
+  ipcMain.handle("queue:install", async (_e, { id, udid } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    try {
+      return await queue.install(id, udid || "");
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
+  });
+  ipcMain.handle("queue:reveal", (_e, { id } = {}) => {
+    try { return queue.reveal(id); } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  });
+
   ipcMain.handle("library:list", () => library.list());
   ipcMain.handle("library:remove", (_e, { file }) => {
     if (guardRestart()) return RESTART_BLOCK;
@@ -272,6 +565,10 @@ function registerIpc() {
     shell.openPath(settings.downloadsDir());
     return { ok: true, dir: settings.downloadsDir() };
   });
+  ipcMain.handle("library:import", (_e, { file } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    return library.importFile(file);
+  });
 
   ipcMain.handle("device:list", () => device.list());
   ipcMain.handle("device:install", async (_e, { udid, file, jobId } = {}) => {
@@ -280,6 +577,38 @@ function registerIpc() {
     const res = await device.install(udid, file, (line) => send("install:line", { jobId: jobId || "", line }));
     logger.log("device", "install finish job=" + (jobId || "-") + " ok=" + !!(res && res.ok) + " code=" + (res && res.code));
     return res;
+  });
+  ipcMain.handle("device:installedApps", async (_e, { udid } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    try {
+      return await device.installedApps(udid || "");
+    } catch (e) {
+      return { ok: false, apps: [], error: String(e && e.message ? e.message : e) };
+    }
+  });
+
+  ipcMain.handle("doctor:run", async (_e, { lang } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    try {
+      return await doctor.run({ lang: lang === "en" ? "en" : "ru" });
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e), checks: [] };
+    }
+  });
+  ipcMain.handle("doctor:fix", async (_e, { lang } = {}) => {
+    if (guardRestart()) return RESTART_BLOCK;
+    try {
+      return await doctor.fix({ lang: lang === "en" ? "en" : "ru" });
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e), fixed: [], failed: [], remaining: [], restartRequired: false, staged: false };
+    }
+  });
+  ipcMain.handle("doctor:export", async (_e, { lang } = {}) => {
+    try {
+      return await doctor.exportLog({ lang: lang === "en" ? "en" : "ru", win });
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
   });
 
   ipcMain.handle("core:status", () => coreUpdate.getState());
@@ -310,7 +639,13 @@ function registerIpc() {
   ipcMain.handle("settings:get", () => settings.load());
   ipcMain.handle("settings:set", (_e, patch) => {
     if (guardRestart()) return RESTART_BLOCK;
-    return settings.save(patch);
+    try {
+      const saved = settings.save(patch || {});
+      applySettingsPatch(patch || {}, saved);
+      return saved;
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
   });
   ipcMain.handle("settings:pickFolder", async () => {
     if (guardRestart()) return RESTART_BLOCK;
@@ -345,6 +680,8 @@ function stopBackground() {
 }
 
 function shutdownChildren() {
+  try { queue.shutdown(); } catch { }
+  try { throttle.stop(); } catch { }
   try { ipatool.cancelAll(); } catch { }
   try { proc.killAll(); } catch { }
 }
@@ -360,6 +697,12 @@ function shutdownForRelaunch() {
   stopBackground();
   shutdownChildren();
   saveWindowBounds();
+  try {
+    if (tray && !tray.isDestroyed()) {
+      tray.destroy();
+      tray = null;
+    }
+  } catch { }
   try {
     if (win && !win.isDestroyed()) {
       win.removeAllListeners("close");
@@ -379,10 +722,7 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
+    showWindow();
   });
 
   app.whenReady().then(() => {
@@ -392,34 +732,58 @@ if (!gotLock) {
     coreUpdate.init();
     appUpdate.init();
     icons.init();
-    coreUpdate.onState((snap) => send("core:state", snap));
+    coreUpdate.onState((snap) => {
+      send("core:state", snap);
+      maybeNotifyCore(snap);
+    });
     coreUpdate.onProgress((p) => send("core:progress", p));
-    appUpdate.onState((snap) => send("appUpdate:state", snap));
+    appUpdate.onState((snap) => {
+      send("appUpdate:state", snap);
+      maybeNotifyApp(snap);
+    });
     appUpdate.onProgress((p) => send("appUpdate:progress", p));
     registerIpc();
+    createTray();
     createWindow();
+    try {
+      queue.init({
+        onState: (snap) => send("queue:state", snap),
+        onInstallLine: (payload) => send("install:line", payload),
+        onEvent: (ev) => onQueueEvent(ev)
+      });
+      queue.onSettings({ maxParallel: settings.load().maxParallel, speedLimitKBps: settings.load().speedLimitKBps });
+    } catch (e) {
+      logger.log("queue", "init failed: " + String(e && e.message ? e.message : e));
+    }
+    try {
+      if (settings.load().launchAtLogin) applyLoginItem(true);
+    } catch { }
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      else showWindow();
     });
+    const bgEnabled = () => {
+      try { return settings.load().backgroundChecks !== false; } catch { return true; }
+    };
     setTimeout(() => {
-      if (guardRestart()) return;
+      if (guardRestart() || !bgEnabled()) return;
       coreUpdate.autoCheck().catch(() => {});
     }, 3500);
     autoCoreTimer = setInterval(() => {
       try {
-        if (guardRestart()) return;
+        if (guardRestart() || !bgEnabled()) return;
         if (settings.load().autoCoreUpdate !== false) coreUpdate.autoCheck().catch(() => {});
       } catch {
 
       }
     }, 6 * 60 * 60 * 1000);
     setTimeout(() => {
-      if (guardRestart()) return;
+      if (guardRestart() || !bgEnabled()) return;
       appUpdate.autoCheck().catch(() => {});
     }, 7000);
     autoAppTimer = setInterval(() => {
       try {
-        if (guardRestart()) return;
+        if (guardRestart() || !bgEnabled()) return;
         if (settings.load().autoAppUpdate !== false) appUpdate.autoCheck().catch(() => {});
       } catch {
 
@@ -430,6 +794,10 @@ if (!gotLock) {
 
 app.on("window-all-closed", () => {
   if (coreUpdate.isRestarting() || appUpdate.isRestarting()) return;
+  if (quitting) return;
+  try {
+    if (tray && !tray.isDestroyed() && settings.load().minimizeToTray) return;
+  } catch { }
   if (process.platform !== "darwin") app.quit();
 });
 
@@ -438,4 +806,8 @@ app.on("before-quit", () => {
   stopBackground();
   shutdownChildren();
   saveWindowBounds();
+  try {
+    if (tray && !tray.isDestroyed()) tray.destroy();
+  } catch { }
+  tray = null;
 });

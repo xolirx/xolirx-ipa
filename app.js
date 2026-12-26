@@ -21,10 +21,22 @@
   }, true);
   const SYNTH_APPS = new Map();
   const CATALOG_STORE_KEY = "xolirx.catalog.v1";
+  const CATALOG_CACHE_KEY = "xolirx.catalog.data.v1";
   const CATALOG_SOURCES = {
     main: "https://raw.githubusercontent.com/kda2495/IPA_Downloader/main/Files/AppsList.txt",
     custom: "https://raw.githubusercontent.com/kda2495/IPA_Downloader/main/Files/AppsListCustom.txt"
   };
+  const GENRE_ORDER = ["Игры", "Соцсети", "Музыка", "Видео", "Покупки", "Работа", "Утилиты", "Навигация", "Финансы", "Обучение"];
+  const CATALOG_GENRE_ALIAS = {
+    "games": "Игры", "social networking": "Соцсети", "social": "Соцсети",
+    "music": "Музыка", "video": "Видео", "photo & video": "Видео", "entertainment": "Видео",
+    "shopping": "Покупки", "productivity": "Работа", "business": "Работа",
+    "utilities": "Утилиты", "navigation": "Навигация", "travel": "Навигация",
+    "finance": "Финансы", "education": "Обучение", "books": "Обучение",
+    "социальные сети": "Соцсети", "развлечения": "Видео", "фото и видео": "Видео",
+    "производительность": "Работа", "бизнес": "Работа", "путешествия": "Навигация", "книги": "Обучение"
+  };
+  let catalogCacheMeta = { storefront: "", at: 0 };
   const trimText = (value, n = 220) => {
     const s = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
     return s.length > n ? s.slice(0, n - 1) + "…" : s;
@@ -44,6 +56,7 @@
   const VIEWS = ["home", "catalog", "masked", "purchases", "downloads", "ipa", "settings"];
   const STORE_KEY = "xolirx.preview.v1";
   const HOME_NAMES = ["Spotify", "ChatGPT", "Telegram", "YouTube", "Wildberries", "Google Gemini", "2ГИС", "Minecraft"];
+  const HOME_IDS = [324684580, 6448311069, 686449807, 544007664, 597880187, 6477489729, 481627348, 479516143];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -54,10 +67,10 @@
 
 
   const RESTORE_BRAND_ICON_RULES = [
-    [/^Т-Банк(?:\s|$)|^Т-Бизнес|^Т-Инвестиции|^Т-Учебник/i, "assets/icons/brand-tbank.jpg"],
-    [/^Сбер/i, "assets/icons/brand-sber.jpg"],
-    [/^Альфа/i, "assets/icons/brand-alfa.jpg"],
-    [/^ВТБ(?:\s|$)/i, "assets/icons/brand-vtb.jpg"],
+    [/^Т-Банк(?:\s|$)|^Т-Бизнес|^Т-Инвестиции|^Т-Учебник/i, "assets/icons/brand-tbank.png"],
+    [/^Сбер/i, "assets/icons/brand-sber.png"],
+    [/^Альфа/i, "assets/icons/brand-alfa.png"],
+    [/^ВТБ(?:\s|$)/i, "assets/icons/brand-vtb.png"],
     [/^Совкомбанк/i, "assets/icons/brand-sovcom.png"],
     [/^Газпромбанк/i, "assets/icons/brand-gazprom.png"],
     [/^Россельхозбанк/i, "assets/icons/brand-rshb.png"],
@@ -473,9 +486,8 @@
   const GENRE_EN = {
     "Музыка": "Music", "Работа": "Work", "Видео": "Video", "Соцсети": "Social",
     "Покупки": "Shopping", "Обучение": "Education", "Утилиты": "Utilities",
-    "Финансы": "Finance", "Навигация": "Navigation", "Игры": "Games"
+    "Финансы": "Finance", "Навигация": "Navigation", "Игры": "Games", "Приложения": "Apps"
   };
-  const GENRE_ORDER = ["Игры", "Соцсети", "Музыка", "Видео", "Покупки", "Работа", "Утилиты", "Навигация", "Финансы", "Обучение"];
 
 
 
@@ -490,22 +502,53 @@
     x: strokeSvg('<path d="m7 7 10 10"/><path d="M17 7 7 17"/>'),
     chevronLeft: strokeSvg('<path d="m14.5 6-6 6 6 6"/>', 2),
     chevronRight: strokeSvg('<path d="m9.5 6 6 6-6 6"/>', 2),
+    pause: strokeSvg('<path d="M9 5.5v13"/><path d="M15 5.5v13"/>', 2.2),
+    play: strokeSvg('<path d="M8 5.4v13.2L19 12z"/>', 2),
+    retry: strokeSvg('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/>', 2),
+    folder: strokeSvg('<path d="M3.5 7.5a2 2 0 0 1 2-2h3.2l2 2.2h7.8a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
+    copy: strokeSvg('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/>'),
+    alert: strokeSvg('<path d="M12 3.6 2.8 19.4h18.4L12 3.6Z"/><path d="M12 9.6v4.1"/><circle cx="12" cy="16.4" r=".7" fill="currentColor" stroke="none"/>'),
     star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.6l2.55 5.2 5.75.84-4.16 4.05.98 5.72L12 16.7l-5.12 2.7.98-5.72L3.7 9.64l5.75-.84z"/></svg>'
   };
 
 
 
 
+  const SCALE_MIN = 25;
+  const SCALE_MAX = 150;
+  const DEFAULT_SETTINGS_GROUPS = {
+    account: true,
+    downloads: true,
+    updates: true,
+    system: false,
+    diagnostics: false,
+    about: false
+  };
+  function normalizeScale(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 100;
+    return Math.max(SCALE_MIN, Math.min(SCALE_MAX, Math.round(n / 5) * 5));
+  }
+  function readSettingsGroups(raw) {
+    const out = { ...DEFAULT_SETTINGS_GROUPS };
+    if (raw && typeof raw === "object") {
+      Object.keys(out).forEach((key) => {
+        if (typeof raw[key] === "boolean") out[key] = raw[key];
+      });
+    }
+    return out;
+  }
   function readPrefs() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch { return {}; }
   }
   const prefs = readPrefs();
-  const scaleSet = prefs.scaleSet === true && [80, 90, 100].includes(Number(prefs.scale));
+  const scaleSet = prefs.scaleSet === true && Number.isFinite(Number(prefs.scale)) && Number(prefs.scale) >= SCALE_MIN && Number(prefs.scale) <= SCALE_MAX;
 
   const state = {
     lang: prefs.lang === "en" ? "en" : "ru",
-    scale: scaleSet ? Number(prefs.scale) : 100,
+    scale: scaleSet ? normalizeScale(prefs.scale) : 100,
     scaleSet,
+    settingsGroups: readSettingsGroups(prefs.settingsGroups),
     autoUpdate: prefs.autoUpdate !== false,
     autoInstall: prefs.autoInstall === true,
     purchaseOnDownload: prefs.purchaseOnDownload !== false,
@@ -545,6 +588,16 @@
     modalAppId: null,
     lastFocus: null,
     dlSeq: 0,
+    queue: { jobs: [], active: 0, maxParallel: 2, speedLimitKBps: 0 },
+    settings: {},
+    devices: [],
+    selectedUdid: "",
+    installedApps: { udid: "", apps: [], loading: false, error: "", loaded: false, query: "" },
+    deviceModalBusy: false,
+    doctor: { checks: [], busy: false, fixing: false, exporting: false, checkedAt: 0, errors: 0, warns: 0, result: null },
+    doctorLoaded: false,
+    compatWarnKey: "",
+    share: {},
     statsAnimated: false,
     masked: {
       step: 1,
@@ -621,11 +674,20 @@
     } catch { }
   }
 
+  if (REAL) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CATALOG_STORE_KEY) || "null");
+      if (saved && Number(saved.lastCheckAt)) state.lastCheckAt = Number(saved.lastCheckAt);
+    } catch { }
+    loadCatalogCache();
+  }
+
   function savePrefs() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         lang: state.lang, scale: state.scale, scaleSet: state.scaleSet, autoUpdate: state.autoUpdate,
         autoInstall: state.autoInstall, purchaseOnDownload: state.purchaseOnDownload,
+        settingsGroups: state.settingsGroups,
         view: state.view
       }));
     } catch { }
@@ -646,6 +708,18 @@
     if (s == null) s = (DICT.ru && DICT.ru[key]) || key;
     if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m));
     return s;
+  }
+  function pluralKey(base, n) {
+    const v = Math.abs(Number(n) || 0);
+    const mod10 = v % 10;
+    const mod100 = v % 100;
+    if (state.lang === "en") return v === 1 ? base + "One" : base + "Many";
+    if (mod10 === 1 && mod100 !== 11) return base + "One";
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return base + "Few";
+    return base + "Many";
+  }
+  function pluralT(base, n, vars) {
+    return t(pluralKey(base, n), { n, ...(vars || {}) });
   }
   const locale = () => (state.lang === "ru" ? "ru-RU" : "en-US");
   const fmtNum = (n, decimals = 0) =>
@@ -679,20 +753,530 @@
 
 
 
-  const downloadFor = (appId) => state.downloads.find((d) => d.appId === Number(appId));
+  const downloadFor = (appId) => state.downloads.find((d) => d.appId === Number(appId) && d.status !== "error");
+
+  function mbLabel(n) {
+    const v = Math.max(0, Number(n) || 0);
+    if (v >= 100) return fmtNum(Math.round(v));
+    return fmtNum(v, v >= 10 ? 1 : 2);
+  }
+
+  function etaLabel(sec) {
+    const total = Math.max(0, Math.round(Number(sec) || 0));
+    if (!total) return "";
+    if (total < 60) return t("downloads.etaSec", { n: total });
+    return t("downloads.etaMin", { m: Math.floor(total / 60), s: total % 60 });
+  }
 
   function dlMetaHTML(d) {
     const app = appById(d.appId);
     if (!app) return "";
     if (d.status === "done") {
+      if (REAL && d.installed && d.deleted) {
+        return esc(t("downloads.installedDeletedMeta", { size: Math.round(Number(d.size) || 0) }));
+      }
       const key = d.installed ? "downloads.installedMeta" : "downloads.doneMeta";
       const size = REAL && d.size ? Math.round(d.size) : Math.round(app.size);
       return esc(t(key, { size }));
     }
-    const pct = Math.floor(d.progress);
+    if (d.status === "error") {
+      const detail = trimText(d.error || d.installError || "—", 90);
+      return t("downloads.errorMeta", { error: esc(detail) });
+    }
+    if (d.jobStatus === "paused") {
+      return esc(t("downloads.pausedMeta", { percent: Math.floor(Number(d.progress) || 0) }));
+    }
+    if (d.jobStatus === "queued") {
+      if (d.retrying) {
+        return t("downloads.retryMeta", {
+          attempt: Math.max(1, Number(d.attempts) || 1),
+          max: Number(d.maxAttempts) || 3,
+          error: esc(trimText(d.error || "—", 70))
+        });
+      }
+      return `<b>${esc(t("downloads.queuedMeta"))}</b>`;
+    }
+    const pct = Math.floor(Number(d.progress) || 0);
+    if (REAL && Number(d.total) > 0) {
+      const parts = [`<b>${pct}%</b>`];
+      parts.push(esc(t("downloads.metaProgress", { loaded: mbLabel(d.loaded), total: mbLabel(d.total) })));
+      const speed = Number(d.speed) || 0;
+      if (speed > 0) parts.push(esc(t("downloads.metaSpeed", { speed: fmtNum(speed, speed >= 10 ? 1 : 2) })));
+      const eta = etaLabel(d.eta);
+      if (eta) parts.push(esc(t("downloads.metaEta", { eta })));
+      return parts.join(" · ");
+    }
     const total = REAL && d.total ? d.total : app.size;
     const loaded = Math.round((total * pct) / 100);
     return `<b>${pct}%</b> · ${esc(t("downloads.of", { loaded, total: Math.round(total) }))}`;
+  }
+
+  function queueCounts() {
+    const jobs = state.queue && Array.isArray(state.queue.jobs) ? state.queue.jobs : [];
+    const c = { downloading: 0, queued: 0, paused: 0, done: 0, error: 0, total: 0 };
+    for (const j of jobs) {
+      if (!j) continue;
+      c.total += 1;
+      if (j.status === "downloading") c.downloading += 1;
+      else if (j.status === "queued") c.queued += 1;
+      else if (j.status === "paused") c.paused += 1;
+      else if (j.status === "done") c.done += 1;
+      else if (j.status === "error") c.error += 1;
+    }
+    return c;
+  }
+
+  function setText(el, text) {
+    if (!el) return;
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  const UI_SELECT_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const UI_SELECT_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  const uiSelects = new WeakMap();
+  const uiSelectList = [];
+  let uiSelectSeq = 0;
+  let activeUiSelect = null;
+
+  function zoomNow() {
+    const z = parseFloat(document.documentElement.style.zoom || "1");
+    return Number.isFinite(z) && z > 0 ? z : 1;
+  }
+
+  function uiSelectOptions(inst) {
+    try { return Array.from(inst.sel.options || []); } catch { return []; }
+  }
+
+  function renderUiSelectMenu(inst) {
+    const items = uiSelectOptions(inst);
+    if (!items.length) { inst.menu.innerHTML = ""; return; }
+    const selectedIndex = inst.sel.selectedIndex;
+    if (!(inst.active >= 0 && inst.active < items.length)) inst.active = selectedIndex >= 0 ? selectedIndex : 0;
+    inst.menu.innerHTML = items.map((o, i) => {
+      const selected = i === selectedIndex;
+      const active = i === inst.active;
+      const text = String(o.textContent || "");
+      const numeric = /^[\d\s.,:]+$/.test(text.trim());
+      return `<button class="ui-select-option${selected ? " is-selected" : ""}${active ? " is-active" : ""}${numeric ? " is-num" : ""}" type="button" role="option" aria-selected="${selected}" data-ui-index="${i}" id="${inst.menu.id}-opt-${i}"><span class="ui-select-option-label">${esc(text)}</span><span class="ui-select-check" aria-hidden="true">${UI_SELECT_CHECK}</span></button>`;
+    }).join("");
+    const activeEl = inst.menu.querySelector(".ui-select-option.is-active");
+    if (activeEl) inst.trigger.setAttribute("aria-activedescendant", activeEl.id);
+  }
+
+  function scrollActiveUiOption(inst) {
+    const el = inst.menu.querySelector(".ui-select-option.is-active");
+    if (!el) return;
+    const top = el.offsetTop;
+    const bottom = top + el.offsetHeight;
+    if (top < inst.menu.scrollTop) inst.menu.scrollTop = top;
+    else if (bottom > inst.menu.scrollTop + inst.menu.clientHeight) inst.menu.scrollTop = bottom - inst.menu.clientHeight;
+  }
+
+  function positionUiSelectMenu(inst) {
+    if (!inst || !inst.open) return;
+    const menu = inst.menu;
+    const trigger = inst.trigger;
+    const z = zoomNow();
+    const r = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    menu.style.minWidth = `${Math.max(0, r.width / z)}px`;
+    menu.style.maxHeight = "";
+    menu.classList.remove("is-up");
+    let mr = menu.getBoundingClientRect();
+    const cssMaxH = 270 * z;
+    const belowTop = r.bottom + 6;
+    const aboveBottom = r.top - 6;
+    const availBelow = vh - 8 - belowTop;
+    const availAbove = aboveBottom - 8;
+    let up = mr.height > availBelow && availAbove > availBelow && availAbove > 40;
+    let limit = Math.max(80, Math.min(cssMaxH, up ? availAbove : availBelow));
+    menu.style.maxHeight = `${limit / z}px`;
+    mr = menu.getBoundingClientRect();
+    if (!up && mr.height > availBelow && availAbove > availBelow && availAbove > 40) {
+      up = true;
+      limit = Math.max(80, Math.min(cssMaxH, availAbove));
+      menu.style.maxHeight = `${limit / z}px`;
+      mr = menu.getBoundingClientRect();
+    }
+    if (up) menu.classList.add("is-up");
+    let left = r.left;
+    if (left + mr.width > vw - 8) left = vw - 8 - mr.width;
+    if (left < 8) left = 8;
+    let top = up ? aboveBottom - mr.height : belowTop;
+    if (top < 8) top = 8;
+    if (top + mr.height > vh - 8) top = Math.max(8, vh - 8 - mr.height);
+    menu.style.left = `${left / z}px`;
+    menu.style.top = `${top / z}px`;
+  }
+
+  function syncUiSelect(sel) {
+    const inst = sel ? uiSelects.get(sel) : null;
+    if (!inst) return;
+    const hidden = !!inst.sel.hidden;
+    inst.wrap.hidden = hidden;
+    const disabled = !!inst.sel.disabled;
+    inst.trigger.disabled = disabled;
+    const items = uiSelectOptions(inst);
+    const idx = inst.sel.selectedIndex;
+    const cur = idx >= 0 && items[idx] ? items[idx] : null;
+    inst.valueEl.textContent = cur ? cur.textContent : "";
+    const label = inst.sel.getAttribute("aria-label") || "";
+    if (label) inst.trigger.setAttribute("aria-label", label);
+    else inst.trigger.removeAttribute("aria-label");
+    if (hidden || disabled) {
+      if (inst.open) closeUiSelect(inst);
+      return;
+    }
+    if (inst.open) {
+      inst.active = idx >= 0 ? idx : 0;
+      renderUiSelectMenu(inst);
+      positionUiSelectMenu(inst);
+    }
+  }
+
+  function refreshUiSelects() {
+    uiSelectList.forEach((sel) => syncUiSelect(sel));
+  }
+
+  function closeUiSelect(inst) {
+    if (!inst || !inst.open) return;
+    inst.open = false;
+    if (activeUiSelect === inst) activeUiSelect = null;
+    inst.wrap.classList.remove("is-open");
+    inst.trigger.setAttribute("aria-expanded", "false");
+    inst.trigger.removeAttribute("aria-activedescendant");
+    inst.menu.hidden = true;
+    inst.menu.innerHTML = "";
+    inst.menu.style.visibility = "";
+    inst.menu.style.maxHeight = "";
+    inst.menu.style.minWidth = "";
+    inst.menu.style.left = "";
+    inst.menu.style.top = "";
+    inst.menu.classList.remove("is-up");
+  }
+
+  function closeUiSelects() {
+    if (activeUiSelect) closeUiSelect(activeUiSelect);
+  }
+
+  function positionUiMenusSoon() {
+    if (!activeUiSelect) return;
+    requestAnimationFrame(() => { if (activeUiSelect) positionUiSelectMenu(activeUiSelect); });
+  }
+
+  function openUiSelect(sel, focusIndex) {
+    const inst = sel ? uiSelects.get(sel) : null;
+    if (!inst || inst.sel.disabled || inst.sel.hidden) return;
+    if (activeUiSelect && activeUiSelect !== inst) closeUiSelect(activeUiSelect);
+    inst.open = true;
+    activeUiSelect = inst;
+    inst.wrap.classList.add("is-open");
+    inst.trigger.setAttribute("aria-expanded", "true");
+    const items = uiSelectOptions(inst);
+    const base = typeof focusIndex === "number" ? focusIndex : Math.max(0, inst.sel.selectedIndex);
+    inst.active = Math.max(0, Math.min(Math.max(0, items.length - 1), base));
+    inst.menu.style.visibility = "hidden";
+    inst.menu.hidden = false;
+    renderUiSelectMenu(inst);
+    positionUiSelectMenu(inst);
+    inst.menu.style.visibility = "visible";
+    try { inst.trigger.focus({ preventScroll: true }); } catch { }
+  }
+
+  function commitUiSelect(inst, index) {
+    const items = uiSelectOptions(inst);
+    const opt = items[index];
+    if (!opt) return;
+    const next = String(opt.value);
+    const changed = inst.sel.value !== next;
+    if (changed) {
+      inst.sel.value = next;
+      try { inst.sel.dispatchEvent(new Event("change", { bubbles: true })); } catch { }
+    }
+    closeUiSelect(inst);
+    syncUiSelect(inst.sel);
+    try { inst.trigger.focus({ preventScroll: true }); } catch { }
+  }
+
+  function moveUiSelectActive(inst, next) {
+    const items = uiSelectOptions(inst);
+    if (!items.length) return;
+    const count = items.length;
+    inst.active = ((next % count) + count) % count;
+    const buttons = Array.from(inst.menu.querySelectorAll(".ui-select-option"));
+    buttons.forEach((el, i) => el.classList.toggle("is-active", i === inst.active));
+    const activeEl = buttons[inst.active];
+    if (activeEl) inst.trigger.setAttribute("aria-activedescendant", activeEl.id);
+    scrollActiveUiOption(inst);
+  }
+
+  function enhanceSelect(sel, opts = {}) {
+    if (!sel || uiSelects.has(sel)) return;
+    const parent = sel.parentNode;
+    if (!parent) return;
+    const wrap = document.createElement("div");
+    wrap.className = `ui-select${opts.className ? ` ${opts.className}` : ""}`;
+    parent.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.classList.add("ui-select-native");
+    sel.tabIndex = -1;
+    sel.setAttribute("aria-hidden", "true");
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "ui-select-trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    const valueEl = document.createElement("span");
+    valueEl.className = "ui-select-value";
+    const chev = document.createElement("span");
+    chev.className = "ui-select-chevron";
+    chev.setAttribute("aria-hidden", "true");
+    chev.innerHTML = UI_SELECT_CHEVRON;
+    trigger.appendChild(valueEl);
+    trigger.appendChild(chev);
+    wrap.appendChild(trigger);
+    uiSelectSeq += 1;
+    const menu = document.createElement("div");
+    menu.id = `uiSelectMenu${uiSelectSeq}`;
+    menu.className = "ui-select-menu";
+    menu.hidden = true;
+    menu.tabIndex = -1;
+    menu.setAttribute("role", "listbox");
+    document.body.appendChild(menu);
+    trigger.setAttribute("aria-controls", menu.id);
+    const inst = { sel, wrap, trigger, valueEl, menu, open: false, active: 0 };
+    uiSelects.set(sel, inst);
+    uiSelectList.push(sel);
+
+    trigger.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (inst.open) closeUiSelect(inst);
+      else openUiSelect(inst.sel);
+    });
+    trigger.addEventListener("keydown", (e) => {
+      const key = e.key;
+      const items = uiSelectOptions(inst);
+      if (key === "Escape") {
+        if (inst.open) { e.preventDefault(); e.stopPropagation(); closeUiSelect(inst); }
+        return;
+      }
+      if (key === "Tab") {
+        if (inst.open) closeUiSelect(inst);
+        return;
+      }
+      if (!inst.open) {
+        if (key === "ArrowDown" || key === "ArrowUp" || key === "Enter" || key === " ") {
+          e.preventDefault();
+          const cur = Math.max(0, inst.sel.selectedIndex);
+          const idx = key === "ArrowDown" ? Math.min(items.length - 1, cur + 1) : key === "ArrowUp" ? Math.max(0, cur - 1) : cur;
+          openUiSelect(inst.sel, idx);
+        }
+        return;
+      }
+      if (!items.length) return;
+      if (key === "ArrowDown") { e.preventDefault(); moveUiSelectActive(inst, inst.active + 1); }
+      else if (key === "ArrowUp") { e.preventDefault(); moveUiSelectActive(inst, inst.active - 1); }
+      else if (key === "Home") { e.preventDefault(); moveUiSelectActive(inst, 0); }
+      else if (key === "End") { e.preventDefault(); moveUiSelectActive(inst, items.length - 1); }
+      else if (key === "Enter" || key === " ") { e.preventDefault(); e.stopPropagation(); commitUiSelect(inst, inst.active); }
+    });
+    menu.addEventListener("click", (e) => {
+      const opt = e.target.closest("[data-ui-index]");
+      if (!opt) return;
+      e.preventDefault();
+      e.stopPropagation();
+      commitUiSelect(inst, Number(opt.dataset.uiIndex));
+    });
+    menu.addEventListener("pointermove", (e) => {
+      const opt = e.target.closest("[data-ui-index]");
+      if (!opt) return;
+      const idx = Number(opt.dataset.uiIndex);
+      if (!Number.isFinite(idx) || idx === inst.active) return;
+      inst.active = idx;
+      const buttons = Array.from(menu.querySelectorAll(".ui-select-option"));
+      buttons.forEach((el, i) => el.classList.toggle("is-active", i === idx));
+      const activeEl = buttons[idx];
+      if (activeEl) trigger.setAttribute("aria-activedescendant", activeEl.id);
+    });
+    try {
+      const observer = new MutationObserver(() => syncUiSelect(sel));
+      observer.observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "aria-label"] });
+    } catch { }
+    syncUiSelect(sel);
+  }
+
+  function initUiSelects() {
+    enhanceSelect($("#queueSpeed"));
+    enhanceSelect($("#queueParallel"));
+    enhanceSelect($("#setSpeedLimit"));
+    enhanceSelect($("#setParallel"));
+    enhanceSelect($("#setInstallDevice"));
+    enhanceSelect($("#homeDevSelect"), { className: "ui-select--dev" });
+    document.addEventListener("click", (e) => {
+      if (!activeUiSelect) return;
+      if (activeUiSelect.wrap.contains(e.target) || activeUiSelect.menu.contains(e.target)) return;
+      closeUiSelect(activeUiSelect);
+    }, true);
+    document.addEventListener("scroll", (e) => {
+      if (!activeUiSelect || e.target === activeUiSelect.menu) return;
+      positionUiSelectMenu(activeUiSelect);
+    }, true);
+    window.addEventListener("resize", () => { if (activeUiSelect) positionUiSelectMenu(activeUiSelect); });
+    window.addEventListener("blur", () => closeUiSelects());
+  }
+
+  function setSelectValue(el, val, disabled) {
+    if (!el) return;
+    if (el.disabled !== !!disabled) el.disabled = !!disabled;
+    const s = String(val);
+    try {
+      if (el.value !== s && Array.from(el.options).some((o) => o.value === s)) el.value = s;
+    } catch { }
+    syncUiSelect(el);
+  }
+
+  function syncQueueBar() {
+    const bar = $("#queueBar");
+    if (!bar) return;
+    const c = queueCounts();
+    const pill = $("#queuePill");
+    const sub = $("#queueSub");
+    if (pill) {
+      setText(pill, REAL ? String(c.total) : "0");
+      pill.classList.toggle("is-live", REAL && c.downloading + c.queued > 0);
+    }
+    if (sub) {
+      if (!REAL || !c.total) {
+        setText(sub, t("queue.sub"));
+      } else {
+        const parts = [];
+        if (c.downloading) parts.push(t("queue.statActive", { n: c.downloading }));
+        if (c.queued) parts.push(t("queue.statQueued", { n: c.queued }));
+        if (c.paused) parts.push(t("queue.statPaused", { n: c.paused }));
+        if (c.done) parts.push(t("queue.statDone", { n: c.done }));
+        if (c.error) parts.push(t("queue.statError", { n: c.error }));
+        setText(sub, parts.join(" · "));
+      }
+    }
+    const speed = Math.max(0, Number(state.queue.speedLimitKBps != null ? state.queue.speedLimitKBps : state.settings.speedLimitKBps) || 0);
+    const par = Math.max(1, Math.min(4, Number(state.queue.maxParallel || state.settings.maxParallel) || 2));
+    setSelectValue($("#queueSpeed"), speed, !REAL);
+    setSelectValue($("#queueParallel"), par, !REAL);
+  }
+
+  function mapJobToDl(job, prev) {
+    const status = job.status === "done" ? "done" : job.status === "error" ? "error" : "active";
+    return {
+      key: prev && prev.key ? prev.key : ++state.dlSeq,
+      jobId: String(job.id),
+      appId: Number(job.appId),
+      version: job.version || "",
+      versionId: job.versionId || "",
+      progress: status === "done" ? 100 : Math.max(0, Math.min(100, Number(job.progress) || 0)),
+      status,
+      jobStatus: String(job.status || "queued"),
+      installing: !!job.installing,
+      installed: !!job.installed,
+      installError: job.installError || "",
+      installLine: job.installLine || "",
+      deviceName: job.deviceName || "",
+      targetUdid: job.targetUdid || "",
+      attempts: Number(job.attempts) || 0,
+      maxAttempts: Number(job.maxAttempts) || 3,
+      retrying: !!job.retrying,
+      error: job.error || "",
+      name: job.name || "",
+      needsAuth: !!job.needsAuth,
+      speed: Number(job.speed) || 0,
+      eta: Number(job.eta) || 0,
+      loaded: Number(job.loaded) || 0,
+      total: Number(job.total) || 0,
+      file: job.file || "",
+      size: Number(job.size) || 0,
+      deleted: !!job.deleted,
+      dateText: prev && prev.dateText ? prev.dateText : "",
+      createdAt: Number(job.createdAt) || 0,
+      finishedAt: Number(job.finishedAt) || 0,
+      real: true
+    };
+  }
+
+  function queueSigOf(jobs) {
+    return jobs.map((j) => [
+      j.id, j.status, j.installing ? 1 : 0, j.installed ? 1 : 0, j.deleted ? 1 : 0,
+      j.retrying ? 1 : 0, Number(j.attempts) || 0, j.needsAuth ? 1 : 0, j.file ? 1 : 0,
+      j.installError || "", j.error || ""
+    ].join(":")).join("|");
+  }
+
+  let queueSig = "";
+
+  function applyQueueState(snap) {
+    if (!snap || typeof snap !== "object") return;
+    const jobs = Array.isArray(snap.jobs) ? snap.jobs.filter((j) => j && j.id) : [];
+    state.queue = {
+      jobs,
+      active: Number(snap.active) || 0,
+      maxParallel: Math.max(1, Math.min(4, Number(snap.maxParallel) || 2)),
+      speedLimitKBps: Math.max(0, Number(snap.speedLimitKBps) || 0)
+    };
+    state.settings.maxParallel = state.queue.maxParallel;
+    state.settings.speedLimitKBps = state.queue.speedLimitKBps;
+    const prevByJob = new Map();
+    for (const d of state.downloads) {
+      if (d && d.real && d.jobId) prevByJob.set(String(d.jobId), d);
+    }
+    const nextQueue = [];
+    for (const job of jobs) {
+      if (!appById(job.appId)) {
+        upsertApp({
+          id: Number(job.appId),
+          name: job.name || "App",
+          dev: "",
+          genre: "Приложения",
+          ver: job.version || "",
+          size: 0,
+          min: "",
+          rating: 0,
+          votes: 0,
+          free: true,
+          icon: "",
+          bundle: job.bundle || ""
+        });
+      }
+      nextQueue.push(mapJobToDl(job, prevByJob.get(String(job.id)) || null));
+    }
+    const keepLocal = state.downloads.filter((d) => !(d && d.real && d.jobId));
+    state.downloads = [...nextQueue, ...keepLocal];
+    const sig = queueSigOf(jobs);
+    const changed = sig !== queueSig;
+    queueSig = sig;
+    syncQueueBar();
+    if (changed) {
+      if (state.view === "downloads") renderDownloads();
+      syncAppActions();
+      updateDockBadge();
+      if (state.modalAppId) updateModalButton();
+    } else if (state.view === "downloads") {
+      for (const d of nextQueue) {
+        const row = document.querySelector(`.dl-card[data-dl-key="${d.key}"]`);
+        if (!row) continue;
+        const fill = row.querySelector(".dl-fill");
+        if (fill) fill.style.width = `${Math.max(0, Math.min(100, d.progress))}%`;
+        const meta = row.querySelector(".dl-meta");
+        if (meta) meta.innerHTML = dlMetaHTML(d);
+        if (d.installing) {
+          const sub = row.querySelector(".dl-sub");
+          if (sub && d.installLine) sub.textContent = d.installLine;
+          const btn = row.querySelector(".dl-actions .is-busy");
+          if (btn && d.installLine) btn.title = d.installLine;
+        }
+      }
+    }
   }
 
   function cardActionLabel(app, busy, done) {
@@ -718,7 +1302,6 @@
         <h3 class="app-name">${esc(app.name)}</h3>
         <div class="app-dev">${esc(app.dev)}</div>
         <div class="app-meta"><span class="star">${ICON.star}${fmtRating(app.rating)}</span><i></i><span>${esc(sizeLabel(app.size))}</span><i></i><span>v${esc(shortVer(app.ver))}</span></div>
-        <div class="app-status">${ownPillHTML(app.owned)}</div>
       </div>
       ${cardActionHTML(app)}
     </article>`;
@@ -772,7 +1355,7 @@
     const filtered = !!(state.catalog.q.trim() || state.catalog.genre !== "all");
     return filtered
       ? t("catalog.foundOf", { n: filteredCatalog().length, total: APPS.length })
-      : t("catalog.totalMeta", { n: APPS.length });
+      : pluralT("catalog.totalMeta", APPS.length);
   }
 
   function pagerTokens(current, total) {
@@ -864,7 +1447,7 @@
     const grid = $("#homeGrid");
     if (!grid) return;
     grid.innerHTML = HOME_NAMES.map((name, i) => {
-      const app = appByName(name);
+      const app = appById(HOME_IDS[i]) || appByName(name);
       return app ? cardHTML(app, i) : "";
     }).join("");
     syncAppActions();
@@ -987,7 +1570,8 @@
           : p.hidden
             ? `<span class="pill">${esc(t("purchases.statusHidden"))}</span>`
             : "";
-        const status = `<div class="status-stack">${ownPillHTML(true)}${extra}</div>`;
+        const own = masked ? ownPillHTML(true) : "";
+        const status = own || extra ? `<div class="status-stack">${own}${extra}</div>` : "";
         const sub = masked
           ? `${esc(t("purchases.maskSub", { store: a.storeName }))} · ${esc(genreLabel(a.genre))}`
           : `${esc(a.dev)} · ${esc(genreLabel(a.genre))}`;
@@ -1016,8 +1600,28 @@
     const app = appById(d.appId);
     if (!app) return "";
     const done = d.status === "done";
+    const failed = d.status === "error";
+    const queueJob = !!(REAL && d.jobId);
+    const paused = queueJob && !done && !failed && d.jobStatus === "paused";
+    const queued = queueJob && !done && !failed && d.jobStatus === "queued";
     let actions = "";
-    if (!done) {
+    if (queueJob) {
+      if (failed) {
+        actions = `<button class="icon-btn" type="button" data-dl-retry="${d.key}" title="${escAttr(t("downloads.retry"))}" aria-label="${escAttr(t("downloads.retry"))}">${ICON.retry}</button><button class="icon-btn icon-btn--danger" type="button" data-dl-cancel="${d.key}" title="${escAttr(t("downloads.remove"))}" aria-label="${escAttr(t("downloads.remove"))}">${ICON.x}</button>`;
+      } else if (paused) {
+        actions = `<button class="icon-btn" type="button" data-dl-resume="${d.key}" title="${escAttr(t("downloads.resume"))}" aria-label="${escAttr(t("downloads.resume"))}">${ICON.play}</button><button class="icon-btn icon-btn--danger" type="button" data-dl-cancel="${d.key}" title="${escAttr(t("downloads.cancel"))}" aria-label="${escAttr(t("downloads.cancel"))}">${ICON.x}</button>`;
+      } else if (!done) {
+        actions = `<button class="icon-btn" type="button" data-dl-pause="${d.key}" title="${escAttr(t("downloads.pause"))}" aria-label="${escAttr(t("downloads.pause"))}">${ICON.pause}</button><button class="icon-btn icon-btn--danger" type="button" data-dl-cancel="${d.key}" title="${escAttr(t("downloads.cancel"))}" aria-label="${escAttr(t("downloads.cancel"))}">${ICON.x}</button>`;
+      } else if (d.installed) {
+        actions = `<span class="pill teal">${ICON.check}${esc(t("downloads.installed"))}</span>`;
+      } else if (d.installing) {
+        const line = d.installLine ? ` title="${escAttr(trimText(d.installLine, 120))}"` : "";
+        actions = `<button class="btn btn-ghost btn-sm is-busy" type="button" disabled${line}>${ICON.loader}<span>${esc(t("downloads.installing"))}</span></button>`;
+      } else {
+        const rev = d.file ? `<button class="icon-btn" type="button" data-dl-reveal="${d.key}" title="${escAttr(t("downloads.reveal"))}" aria-label="${escAttr(t("downloads.reveal"))}">${ICON.folder}</button>` : "";
+        actions = `${rev}<button class="btn btn-primary btn-sm" type="button" data-dl-install="${d.key}">${ICON.download}<span>${esc(t("downloads.install"))}</span></button>`;
+      }
+    } else if (!done) {
       actions = `<button class="icon-btn icon-btn--danger" type="button" data-dl-cancel="${d.key}" title="${escAttr(t("downloads.cancel"))}" aria-label="${escAttr(t("downloads.cancel"))}">${ICON.x}</button>`;
     } else if (d.installed) {
       actions = `<span class="pill teal">${ICON.check}${esc(t("downloads.installed"))}</span>`;
@@ -1025,13 +1629,23 @@
       const line = d.installLine ? ` title="${escAttr(trimText(d.installLine, 120))}"` : "";
       actions = `<button class="btn btn-ghost btn-sm is-busy" type="button" disabled${line}>${ICON.loader}<span>${esc(t("downloads.installing"))}</span></button>`;
     } else {
-      actions = `<button class="btn btn-primary btn-sm" type="button" data-dl-install="${d.key}">${ICON.download}<span>${esc(t("downloads.install"))}</span></button>`;
+      const rev = d.file ? `<button class="icon-btn" type="button" data-dl-reveal="${d.key}" title="${escAttr(t("downloads.reveal"))}" aria-label="${escAttr(t("downloads.reveal"))}">${ICON.folder}</button>` : "";
+      actions = `${rev}<button class="btn btn-primary btn-sm" type="button" data-dl-install="${d.key}">${ICON.download}<span>${esc(t("downloads.install"))}</span></button>`;
     }
-    return `<div class="dl-card${done ? " is-done" : ""}" data-dl-key="${d.key}" style="--i:${i}">
+    const cls = ["dl-card"];
+    if (done) cls.push("is-done");
+    if (failed) cls.push("is-error");
+    else if (paused) cls.push("is-paused");
+    else if (queued) cls.push("is-queued");
+    let sub = "";
+    if (d.installing && d.installLine) sub = `<div class="dl-sub">${esc(trimText(d.installLine, 140))}</div>`;
+    else if (d.installError) sub = `<div class="dl-sub is-err">${esc(trimText(d.installError, 160))}</div>`;
+    return `<div class="${cls.join(" ")}" data-dl-key="${d.key}" style="--i:${i}">
       ${iconHTML(app)}
       <div class="dl-main">
         <div class="dl-top"><span class="dl-name">${esc(app.name)}</span><span class="dl-meta">${dlMetaHTML(d)}</span></div>
         <div class="dl-bar"><span class="dl-fill" style="width:${Math.max(0, Math.min(100, d.progress))}%"></span></div>
+        ${sub}
       </div>
       <div class="dl-actions">${actions}</div>
     </div>`;
@@ -1041,14 +1655,23 @@
     const list = $("#dlList");
     const empty = $("#dlEmpty");
     if (!list || !empty) return;
-    const active = state.downloads.filter((d) => d.status === "active");
-    const done = state.downloads.filter((d) => d.status === "done");
+    const running = [];
+    const paused = [];
+    const errors = [];
+    const done = [];
+    for (const d of state.downloads) {
+      if (!d) continue;
+      if (d.status === "done") done.push(d);
+      else if (d.status === "error") errors.push(d);
+      else if (d.jobStatus === "paused") paused.push(d);
+      else running.push(d);
+    }
+    const inFlight = running.length + paused.length;
     const meta = $("#dlMeta");
-    if (meta) meta.textContent = state.downloads.length ? t(active.length === 1 ? "downloads.summaryOne" : "downloads.summary", { active: active.length, done: done.length }) : "";
+    if (meta) meta.textContent = state.downloads.length ? t(inFlight === 1 ? "downloads.summaryOne" : "downloads.summary", { active: inFlight, done: done.length }) : "";
     const clear = $("#dlClear");
-    if (clear) clear.disabled = !done.length;
-
-    const sorted = [...active, ...done];
+    if (clear) clear.disabled = !(done.some((d) => !d.installing) || errors.some((d) => !d.installing));
+    const sorted = [...running, ...paused, ...errors, ...done];
     if (!sorted.length) {
       list.innerHTML = "";
       list.hidden = true;
@@ -1058,6 +1681,7 @@
       empty.hidden = true;
       list.innerHTML = sorted.map((d, i) => dlRowHTML(d, i)).join("");
     }
+    syncQueueBar();
     updateDockBadge();
     hydrateIcons(list);
   }
@@ -1113,12 +1737,18 @@
     if (!list) return;
     const total = state.files.reduce((sum, f) => sum + f.size, 0);
     if (meta) meta.textContent = t("ipa.summary", { n: state.files.length, size: formatStorage(total) });
-
+    const dev = REAL ? state.device : null;
     list.innerHTML = state.files.map((f, i) => {
       const app = appById(f.appId);
       if (!app) return "";
       const addedLabel = f.dateText || t(`date.${f.added || "today"}`);
-      return `<div class="row row--ipa" data-ipa-row="${f.id}" style="--i:${i}">
+      const need = String(f.minOS || app.min || "15.0");
+      const incompat = !!(dev && dev.ios && need && iosCompare(dev.ios, need) < 0);
+      const warnTitle = incompat ? ` title="${escAttr(t("toast.compatWarn", { need, have: dev.ios }))}"` : "";
+      const statusHtml = incompat
+        ? `<span class="pill"${warnTitle}><i></i>${esc(t("compat.noShort"))}</span>`
+        : `<span class="pill teal">${ICON.check}${esc(t("ipa.checked"))}</span>`;
+      return `<div class="row row--ipa${incompat ? " is-incompat" : ""}" data-ipa-row="${f.id}" style="--i:${i}">
         <div class="row-file">
           ${iconHTML(app, "sm")}
           <div class="row-main">
@@ -1126,10 +1756,10 @@
             <div class="row-sub">${esc(app.name)} · ${esc(app.dev)}</div>
           </div>
         </div>
-        <div class="row-cell mono ipa-min">${esc(f.minOS || app.min || "15.0")}</div>
+        <div class="row-cell mono ipa-min"${warnTitle}>${esc(need)}</div>
         <div class="row-cell muted">${esc(sizeLabel(f.size))}</div>
         <div class="row-cell muted ipa-added">${esc(addedLabel)}</div>
-        <div class="row-status"><span class="pill teal">${ICON.check}${esc(t("ipa.checked"))}</span></div>
+        <div class="row-status">${statusHtml}</div>
         <div class="row-action">${ipaActionHTML(f, app)}</div>
       </div>`;
     }).join("");
@@ -1143,11 +1773,60 @@
     const z = state.scale / 100;
     document.documentElement.style.zoom = String(z);
     document.documentElement.style.setProperty("--inv-zoom", String(1 / z));
+    document.documentElement.dataset.uiScale = String(state.scale);
+    renderScaleUi();
+  }
+
+  function renderScaleUi() {
+    const val = normalizeScale(state.scale);
+    const range = $("#setScaleRange");
+    if (range) {
+      if (String(range.value) !== String(val)) range.value = String(val);
+      const pct = ((val - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100;
+      range.style.setProperty("--p", `${pct.toFixed(2)}%`);
+      range.setAttribute("aria-valuetext", `${val}%`);
+    }
+    const out = $("#setScaleValue");
+    if (out) out.textContent = `${val}%`;
+    $$("#setScale [data-scale]").forEach((b) => b.classList.toggle("active", Number(b.dataset.scale) === val));
+    $$("#setScale [data-scale-step]").forEach((b) => {
+      const step = Number(b.dataset.scaleStep) || 0;
+      const next = normalizeScale(val + step);
+      b.disabled = next === val;
+    });
+  }
+
+  function applySettingsGroups() {
+    const groups = readSettingsGroups(state.settingsGroups);
+    state.settingsGroups = groups;
+    $$(".settings-group[data-settings-group]").forEach((group) => {
+      const key = group.dataset.settingsGroup;
+      const open = groups[key] !== false;
+      group.classList.toggle("is-open", open);
+      const toggle = group.querySelector("[data-settings-toggle]");
+      if (toggle) toggle.setAttribute("aria-expanded", String(open));
+      const collapse = group.querySelector(".settings-group-collapse");
+      if (collapse) {
+        try { collapse.inert = !open; } catch { }
+        collapse.setAttribute("aria-hidden", String(!open));
+      }
+    });
+  }
+
+  function toggleSettingsGroup(key, force) {
+    if (!key) return;
+    const groups = readSettingsGroups(state.settingsGroups);
+    const next = typeof force === "boolean" ? force : !(groups[key] !== false);
+    groups[key] = next;
+    state.settingsGroups = groups;
+    savePrefs();
+    applySettingsGroups();
   }
 
   function renderSettingsState() {
     $$(".lang-switch button, #setLang button").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
-    $$("#setScale button").forEach((b) => b.classList.toggle("active", Number(b.dataset.scale) === state.scale));
+    renderScaleUi();
+    applySettingsGroups();
     const syncToggle = (id, on) => {
       const el = $(id);
       if (!el) return;
@@ -1159,6 +1838,11 @@
     syncToggle("#autoPurchaseToggle", state.purchaseOnDownload);
     syncToggle("#coreAutoToggle", state.core ? state.core.auto !== false : state.coreAuto !== false);
     syncToggle("#appAutoToggle", state.appUpdate ? state.appUpdate.auto !== false : state.appAuto !== false);
+    syncToggle("#autoDeleteToggle", !!state.settings.autoDeleteAfterInstall);
+    syncToggle("#launchToggle", !!state.settings.launchAtLogin);
+    syncToggle("#trayToggle", !!state.settings.minimizeToTray);
+    syncToggle("#notifyToggle", state.settings.notifications !== false);
+    syncToggle("#bgChecksToggle", state.settings.backgroundChecks !== false);
     const checkBtn = $("#checkBtn");
     const label = $("#checkBtnLabel");
     if (checkBtn && label) {
@@ -1169,7 +1853,7 @@
     const status = $("#checkStatus");
     if (status) {
       const n = REAL ? APPS.length : (SEED.catalogTotal || 503);
-      status.textContent = state.checkedNow && !state.checking ? t("settings.checkedNow", { n }) : t("settings.checkSub");
+      status.textContent = state.checkedNow && !state.checking ? pluralT("settings.checkedNow", n) : t("settings.checkSub");
     }
     if (REAL) {
       renderCoreState();
@@ -1180,7 +1864,11 @@
       if (accBtn) accBtn.textContent = state.auth.ok ? t("settings.accountCheck") : t("settings.accountLogin");
       const outBtn = $("#setLogoutBtn");
       if (outBtn) outBtn.hidden = !state.auth.ok;
+      setSelectValue($("#setSpeedLimit"), String(Math.max(0, Number(state.settings.speedLimitKBps) || 0)), false);
+      setSelectValue($("#setParallel"), String(Math.max(1, Math.min(4, Number(state.settings.maxParallel) || 2))), false);
+      renderInstallDeviceSelect();
     }
+    renderDoctor();
   }
 
 
@@ -1222,6 +1910,9 @@
       loginPasswordEye(!!(passNow && passNow.type === "text"));
     }
     syncRestartLockText();
+    refreshUiSelects();
+    renderScaleUi();
+    applySettingsGroups();
   }
 
   function setStatusBusy(busy) {
@@ -1280,18 +1971,30 @@
     requestAnimationFrame(positionWave);
   }
 
+  let scaleSaveTimer = 0;
+  function scheduleScaleSave(val) {
+    if (scaleSaveTimer) window.clearTimeout(scaleSaveTimer);
+    scaleSaveTimer = window.setTimeout(() => {
+      scaleSaveTimer = 0;
+      saveSetting({ uiScale: val });
+    }, 240);
+  }
+
   function setScale(value, opts = {}) {
-    const n = Number(value);
-    const val = [80, 90, 100].includes(n) ? n : 100;
+    const val = normalizeScale(value);
     state.scale = val;
     state.scaleSet = true;
     savePrefs();
+    closeUiSelects();
     const z = val / 100;
     document.documentElement.style.zoom = String(z);
     document.documentElement.style.setProperty("--inv-zoom", String(1 / z));
-    $$("#setScale button").forEach((b) => b.classList.toggle("active", Number(b.dataset.scale) === val));
+    document.documentElement.dataset.uiScale = String(val);
+    renderScaleUi();
+    positionUiMenusSoon();
     requestAnimationFrame(positionWave);
     window.setTimeout(positionWave, 80);
+    if (REAL && !opts.noSave) scheduleScaleSave(val);
     if (!opts.silent) toast(t("toast.scale", { n: val }), "info");
   }
 
@@ -1385,15 +2088,22 @@
   }
 
   async function copyText(text) {
+    const value = String(text == null ? "" : text);
+    if (REAL && api && typeof api.copyText === "function") {
+      try {
+        const res = await api.copyText(value);
+        if (res && res.ok !== false) return true;
+      } catch { }
+    }
     try {
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(value);
         return true;
       }
     } catch { }
     try {
       const ta = document.createElement("textarea");
-      ta.value = text;
+      ta.value = value;
       ta.style.position = "fixed";
       ta.style.opacity = "0";
       document.body.appendChild(ta);
@@ -1402,6 +2112,169 @@
       ta.remove();
       return ok;
     } catch { return false; }
+  }
+
+  function currentStorefront() {
+    const s = String((state.auth && state.auth.storefront) || "").trim().toLowerCase();
+    return s || "us";
+  }
+
+  function catalogGenre(meta) {
+    const raw = String((meta && meta.genre) || "").trim();
+    if (!raw) return "Приложения";
+    if (GENRE_ORDER.includes(raw) || raw === "Приложения") return raw;
+    const key = raw.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
+    return CATALOG_GENRE_ALIAS[key] || "Приложения";
+  }
+
+  function catalogApp(meta, fallbackName) {
+    const id = Number(meta && meta.id);
+    if (!id) return null;
+    const name = trimText((meta && meta.name) || fallbackName || "", 160) || "Приложение";
+    return {
+      id,
+      name,
+      storeName: "",
+      masked: false,
+      delisted: false,
+      dev: trimText((meta && meta.dev) || "", 120) || "App Store",
+      genre: catalogGenre(meta),
+      ver: String((meta && meta.ver) || ""),
+      min: String((meta && meta.min) || ""),
+      size: Number(meta && meta.size) || 0,
+      rating: Number(meta && meta.rating) || 0,
+      votes: Number(meta && meta.votes) || 0,
+      free: !(meta && meta.free === false),
+      icon: String((meta && meta.icon) || ""),
+      bundle: String((meta && meta.bundle) || ""),
+      desc: trimText((meta && meta.desc) || "", 1400),
+      aliases: [],
+      owned: false,
+      primary: false,
+      storeUrl: String((meta && meta.storeUrl) || ""),
+      catalog: true
+    };
+  }
+
+  function parseCatalogList(text) {
+    const out = [];
+    const seen = new Set();
+    String(text || "").replace(/\r/g, "").split("\n").forEach((line) => {
+      const s = line.trim();
+      if (!s || s.startsWith("#")) return;
+      const m = s.match(/^(.*?):\s*(\d{4,})\s*$/);
+      if (!m) return;
+      const id = Number(m[2]);
+      const name = m[1].trim().replace(/^["']+|["']+$/g, "").trim();
+      if (!id || !name || seen.has(id)) return;
+      seen.add(id);
+      out.push({ id, name });
+    });
+    return out;
+  }
+
+  function loadCatalogCache() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CATALOG_CACHE_KEY) || "null");
+      if (!raw || !Array.isArray(raw.apps) || !raw.apps.length) return false;
+      const apps = raw.apps.map((m) => catalogApp(m)).filter(Boolean);
+      if (!apps.length) return false;
+      catalogCacheMeta = { storefront: String(raw.storefront || "").toLowerCase(), at: Number(raw.at) || 0 };
+      APPS.splice(0, APPS.length, ...apps);
+      if (catalogCacheMeta.at) state.lastCheckAt = Math.max(Number(state.lastCheckAt) || 0, catalogCacheMeta.at);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function writeCatalogCache(apps, storefront) {
+    try {
+      const compact = (apps || []).map((a) => ({
+        id: a.id, name: a.name, dev: a.dev, genre: a.genre, ver: a.ver, min: a.min,
+        size: a.size, rating: a.rating, votes: a.votes, free: a.free !== false,
+        icon: a.icon, bundle: a.bundle, desc: a.desc, storeUrl: a.storeUrl || ""
+      }));
+      localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({
+        version: 1, storefront: String(storefront || "").toLowerCase(), at: Date.now(), apps: compact
+      }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function applyCatalogApps(apps, storefront, at) {
+    if (!Array.isArray(apps) || !apps.length) return false;
+    APPS.splice(0, APPS.length, ...apps);
+    catalogCacheMeta = { storefront: String(storefront || "").toLowerCase(), at: Number(at) || Date.now() };
+    if (state.catalog.genre !== "all" && !apps.some((a) => a.genre === state.catalog.genre)) {
+      state.catalog.genre = "all";
+      state.catalog.page = 1;
+    }
+    const owned = new Set();
+    PURCHASES.forEach((p) => { if (p && p.app) owned.add(Number(p.app.id)); });
+    applyOwnership(owned);
+    renderCatalog();
+    renderHomeGrid();
+    renderStats(false);
+    if (state.modalAppId) {
+      populateModal(state.modalAppId);
+      updateModalButton();
+    }
+    return true;
+  }
+
+  async function fetchCatalogApps(storefront) {
+    const results = await Promise.allSettled([
+      api.fetchText(CATALOG_SOURCES.main),
+      api.fetchText(CATALOG_SOURCES.custom)
+    ]);
+    const textOf = (r) => (r && r.status === "fulfilled" && r.value && r.value.ok && typeof r.value.text === "string" ? r.value.text : "");
+    const errorOf = (r) => (r && r.status === "fulfilled" && r.value && r.value.error ? String(r.value.error) : "");
+    const entries = parseCatalogList(textOf(results[0]));
+    const seen = new Set(entries.map((e) => e.id));
+    parseCatalogList(textOf(results[1])).forEach((e) => {
+      if (seen.has(e.id)) return;
+      seen.add(e.id);
+      entries.push(e);
+    });
+    if (!entries.length) {
+      return { ok: false, error: errorOf(results[0]) || errorOf(results[1]) || "network error", apps: [] };
+    }
+    let res = null;
+    try {
+      res = await api.lookup(entries.map((e) => e.id), storefront);
+    } catch (e) {
+      return { ok: false, error: errText(e), apps: [] };
+    }
+    if (!res || res.ok === false) {
+      return { ok: false, error: (res && typeof res.error === "string" && res.error) || "lookup error", apps: [] };
+    }
+    const byId = new Map();
+    (Array.isArray(res.apps) ? res.apps : []).forEach((m) => {
+      const id = Number(m && m.id);
+      if (id) byId.set(id, m);
+    });
+    const apps = [];
+    entries.forEach((e) => {
+      const meta = byId.get(e.id);
+      if (!meta) return;
+      const app = catalogApp(meta, e.name);
+      if (app) apps.push(app);
+    });
+    if (!apps.length) return { ok: false, error: "empty catalog", apps: [] };
+    return { ok: true, apps, total: entries.length, storefront };
+  }
+
+  function ensureCatalogForStorefront() {
+    if (!REAL || state.restartLocked) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const storefront = currentStorefront();
+    const stale = !state.lastCheckAt || Date.now() - state.lastCheckAt > 6 * 60 * 60 * 1000;
+    const empty = !catalogCacheMeta.storefront || !APPS.length;
+    const mismatch = !!catalogCacheMeta.storefront && catalogCacheMeta.storefront !== storefront;
+    if (empty || mismatch || (state.autoUpdate && stale)) runCatalogCheck();
   }
 
   function runCatalogCheck() {
@@ -1420,32 +2293,39 @@
       const meta = $("#catMeta");
       if (meta) meta.textContent = catMetaText();
       renderSettingsState();
-      if (ok) toast(t("toast.catalogUpdated", { n: n != null ? n : APPS.length }), "success");
+      if (ok) toast(pluralT("toast.catalogUpdated", n != null ? n : APPS.length), "success");
     };
     if (REAL) {
       state.checkPromise = (async () => {
         let ok = false;
         let error = "";
+        let retry = false;
         try {
-          const results = await Promise.allSettled([
-            api.fetchText(CATALOG_SOURCES.main),
-            api.fetchText(CATALOG_SOURCES.custom)
-          ]);
-          const mainRes = results[0].status === "fulfilled" ? results[0].value : null;
-          const customRes = results[1].status === "fulfilled" ? results[1].value : null;
-          const good = (r) => !!(r && r.ok && typeof r.text === "string" && r.text.trim().length > 0);
-          ok = good(mainRes) || good(customRes);
-          if (!ok) {
-            error = (mainRes && mainRes.error) || (customRes && customRes.error) || "network error";
+          const storefront = currentStorefront();
+          const res = await fetchCatalogApps(storefront);
+          if (res.ok && res.apps.length) {
+            if (res.storefront !== currentStorefront()) {
+              retry = true;
+            } else {
+              const at = Date.now();
+              applyCatalogApps(res.apps, storefront, at);
+              writeCatalogCache(res.apps, storefront);
+              state.lastCheckAt = at;
+              saveCatalogState();
+              ok = true;
+            }
+          } else {
+            error = res.error || "network error";
           }
         } catch (e) {
           ok = false;
           error = errText(e);
         }
         if (ok) {
-          state.lastCheckAt = Date.now();
-          saveCatalogState();
           finish(true, APPS.length);
+        } else if (retry) {
+          finish(false);
+          window.setTimeout(() => { runCatalogCheck(); }, 60);
         } else {
           finish(false);
           toast(t("toast.catalogError", { error: trimText(error || "network error", 160) }), "error");
@@ -1518,6 +2398,10 @@
       renderIpa();
     } else if (name === "settings") {
       renderSettingsState();
+      if (REAL && !state.doctorLoaded && !state.doctor.busy && api.doctor) {
+        state.doctorLoaded = true;
+        runDoctor(false).catch(() => {});
+      }
     }
   }
 
@@ -1562,8 +2446,13 @@
     img.alt = app.name;
     $("#modalInitial").textContent = initialOf(app);
     $("#modalName").textContent = app.name;
-    applyOwnPill($("#modalOwn"), app.owned);
     const masked = !!app.masked;
+    const own = $("#modalOwn");
+    if (own) {
+      const showOwn = masked || !!app.delisted;
+      own.hidden = !showOwn;
+      if (showOwn) applyOwnPill(own, app.owned);
+    }
     $("#modalDev").textContent = masked ? t("restore.modalDev", { store: app.storeName }) : app.dev;
     $("#modalGenre").textContent = genreLabel(app.genre);
     const tag = $("#modalTag");
@@ -1580,6 +2469,22 @@
     $("#modalSize").textContent = sizeLabel(app.size);
     $("#modalRating").textContent = fmtRating(app.rating);
     $("#modalVotes").textContent = fmtNum(app.votes);
+    updateModalCompat(app);
+    const link = `https://apps.apple.com/app/id${app.id}`;
+    const ver = String(app.ver || "");
+    const sizeTxt = sizeLabel(app.size);
+    state.share = {
+      link,
+      name: app.name,
+      bundle: String(app.bundle || ""),
+      version: ver,
+      size: sizeTxt
+    };
+    const setShare = (sel, val) => { const el = $(sel); if (el) el.textContent = val; };
+    setShare("#shareLink", link);
+    setShare("#shareBundle", app.bundle || "—");
+    setShare("#shareVersion", ver ? `v${ver}` : "—");
+    setShare("#shareSize", app.size ? sizeTxt : "—");
   }
 
   function updateModalButton() {
@@ -1614,7 +2519,21 @@
     state.lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     populateModal(app.id);
     updateModalButton();
-    if (REAL) prepareVersions(app);
+    if (REAL) {
+      prepareVersions(app);
+      const dev = state.device;
+      const need = String(app.min || "");
+      if (dev && dev.ios && need && iosCompare(dev.ios, need) < 0) {
+        const key = `${app.id}:${need}:${dev.ios}`;
+        if (state.compatWarnKey !== key) {
+          state.compatWarnKey = key;
+          toast(t("toast.compatWarn", { need, have: dev.ios }), "warning");
+        }
+      }
+      if (dev && dev.udid && (!state.installedApps.loaded || String(state.installedApps.udid) !== String(dev.udid)) && !state.installedApps.loading) {
+        loadInstalledApps(dev.udid, false).catch(() => {});
+      }
+    }
     const modal = $("#modal");
     modal.hidden = false;
     document.body.classList.add("modal-open");
@@ -2320,7 +3239,7 @@
           <h3 class="app-name">${esc(app.name)}</h3>
           <div class="app-dev">${esc(isMask ? t("masked.cardMask", { store: app.storeName }) : t("masked.cardOriginal"))}</div>
           <div class="app-meta"><span class="star">${ICON.star}${fmtRating(app.rating)}</span><i></i><span>${esc(sizeLabel(app.size))}</span><i></i><span>v${esc(shortVer(app.ver))}</span></div>
-          <div class="app-status">${ownPillHTML(app.owned)}</div>
+          ${app.masked || app.delisted ? `<div class="app-status">${ownPillHTML(app.owned)}</div>` : ""}
         </div>
         ${cardActionHTML(app)}
       </article>`;
@@ -2331,7 +3250,6 @@
         <h3 class="app-name">${esc(app.name)}</h3>
         <div class="app-dev">${esc(app.dev)}</div>
         <div class="app-meta"><span class="star">${ICON.star}${fmtRating(app.rating)}</span><i></i><span>${esc(sizeLabel(app.size))}</span><i></i><span>v${esc(shortVer(app.ver))}</span></div>
-        <div class="app-status">${ownPillHTML(app.owned)}</div>
       </div>
       ${cardActionHTML(app)}
     </article>`;
@@ -2677,8 +3595,47 @@
     return `inst-${prefix}-${Date.now()}-${installSeq}`;
   }
 
+  let confirmLastFocus = null;
+  let confirmResolve = null;
+  function openConfirm(opts = {}) {
+    const modal = $("#confirmModal");
+    if (!modal) return Promise.resolve(false);
+    if (confirmResolve) closeConfirm(false);
+    const titleEl = $("#confirmTitle");
+    const textEl = $("#confirmText");
+    const eyebrowEl = $("#confirmEyebrow");
+    const okEl = $("#confirmOk");
+    const cancelEl = $("#confirmCancel");
+    if (titleEl) titleEl.textContent = opts.title || t("confirm.eyebrow");
+    if (textEl) textEl.textContent = opts.text || "";
+    if (eyebrowEl) eyebrowEl.textContent = opts.eyebrow || t("confirm.eyebrow");
+    if (okEl) okEl.textContent = opts.okLabel || "OK";
+    if (cancelEl) cancelEl.textContent = opts.cancelLabel || t("confirm.cancel");
+    confirmLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modal.hidden = false;
+    syncBodyModalClass();
+    requestAnimationFrame(() => {
+      if (modal.hidden) return;
+      const target = cancelEl || okEl || modal.querySelector(".confirm-card");
+      if (target) { try { target.focus({ preventScroll: true }); } catch { } }
+    });
+    return new Promise((resolve) => { confirmResolve = resolve; });
+  }
+  function closeConfirm(result) {
+    const modal = $("#confirmModal");
+    const resolve = confirmResolve;
+    confirmResolve = null;
+    if (modal && !modal.hidden) modal.hidden = true;
+    syncBodyModalClass();
+    if (confirmLastFocus && document.contains(confirmLastFocus)) {
+      try { confirmLastFocus.focus({ preventScroll: true }); } catch { }
+    }
+    confirmLastFocus = null;
+    if (resolve) resolve(!!result);
+  }
+
   function syncBodyModalClass() {
-    const anyOpen = ["#modal", "#restoreModal", "#loginModal", "#accountModal"].some((sel) => {
+    const anyOpen = ["#modal", "#restoreModal", "#loginModal", "#accountModal", "#confirmModal", "#deviceModal"].some((sel) => {
       const el = $(sel);
       return !!(el && !el.hidden);
     });
@@ -2693,7 +3650,7 @@
       if (el) el.textContent = dir || "—";
     });
     const footV = $("#footVersion");
-    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.0.5"}`;
+    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.1.0"}`;
     const footP = $("#footPlatform");
     if (footP) footP.textContent = `Electron ${(state.appInfo && state.appInfo.electron) || "—"} · Windows x64`;
   }
@@ -2740,13 +3697,15 @@
       }
     }
     if (locked) {
-      ["#modal", "#restoreModal", "#loginModal", "#accountModal"].forEach((sel) => {
+      ["#modal", "#restoreModal", "#loginModal", "#accountModal", "#confirmModal", "#deviceModal"].forEach((sel) => {
         const el = $(sel);
         if (!el || el.hidden) return;
         try {
           if (sel === "#modal") closeModal();
           else if (sel === "#restoreModal") closeRestoreModal();
           else if (sel === "#loginModal") closeLoginModal();
+          else if (sel === "#confirmModal") closeConfirm(false);
+          else if (sel === "#deviceModal") closeDeviceModal();
           else closeAccountModal(true);
         } catch { el.hidden = true; }
       });
@@ -3030,6 +3989,7 @@
     };
     state.authLoaded = true;
     refreshAuthUi();
+    ensureCatalogForStorefront();
     if (showToast) toast(ok ? t("toast.sessionOk") : t("toast.sessionOff"), ok ? "success" : "warning");
     if (ok) {
       await loadPurchases(false);
@@ -3111,6 +4071,9 @@
     modal.hidden = false;
     syncBodyModalClass();
     requestAnimationFrame(() => {
+      if (modal.hidden) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && modal.contains(active)) return;
       const target = email && !email.value ? email : (pass || email);
       if (target) { try { target.focus({ preventScroll: true }); } catch { } }
     });
@@ -3205,6 +4168,7 @@
     refreshMaskedView();
     refreshOpenBrandModal();
     renderSettingsState();
+    ensureCatalogForStorefront();
     toast(t("account.loggedOut"), "success");
   }
 
@@ -3276,19 +4240,60 @@
   }
 
 
+  function renderHomeDevSelect() {
+    const sel = $("#homeDevSelect");
+    const nameEl = $("#homeDevName");
+    if (!sel) return;
+    const d = state.device;
+    const list = Array.isArray(state.devices) ? state.devices : [];
+    if (!d) {
+      sel.hidden = true;
+      sel.innerHTML = "";
+      if (nameEl) nameEl.hidden = false;
+      return;
+    }
+    const rows = list.filter((x) => x && x.udid);
+    sel.innerHTML = rows.map((x) => {
+      const label = [x.name || "iPhone", x.modelName || x.model || ""].filter(Boolean).join(" · ");
+      return `<option value="${escAttr(x.udid)}">${esc(label)}</option>`;
+    }).join("");
+    if (rows.length > 1) {
+      sel.hidden = false;
+      if (nameEl) nameEl.hidden = true;
+      if (Array.from(sel.options).some((o) => o.value === d.udid)) sel.value = d.udid;
+    } else {
+      sel.hidden = true;
+      if (nameEl) nameEl.hidden = false;
+    }
+  }
+
   function updateDeviceUi() {
     if (!REAL) return;
     const d = state.device;
     const set = (sel, value) => { const el = $(sel); if (el) el.textContent = value; };
     const unit = t("unit.gb");
     set("#homeDevName", d ? (d.name || "iPhone") : t("device.notConnected"));
-    set("#homeDevState", d ? t("device.connected") : t("device.offline"));
+    const stateEl = $("#homeDevState");
+    if (stateEl) {
+      const key = d ? "device.connected" : "device.offline";
+      stateEl.dataset.i18n = key;
+      stateEl.textContent = t(key);
+    }
     const pill = $("#homeDevPill");
     if (pill) {
       pill.classList.toggle("pill-teal", !!d);
       pill.classList.toggle("is-off", !d);
     }
     set("#homeDevIos", d && d.ios ? String(d.ios) : "—");
+    set("#homeDevModel", d ? (d.modelName || d.model || d.name || "iPhone") : "—");
+    set("#homeDevBattery", d && Number(d.battery) >= 0 ? `${Math.round(Number(d.battery))}%${d.charging ? ` · ${t("device.charging")}` : ""}` : "—");
+    renderHomeDevSelect();
+    const more = $("#homeDevMore");
+    if (more) {
+      more.disabled = !d;
+      if (d) more.removeAttribute("aria-disabled");
+      else more.setAttribute("aria-disabled", "true");
+    }
     const freeEl = $("#freeValue");
     const totalWrap = $("#freeTotalWrap");
     if (freeEl) freeEl.textContent = d ? `${fmtNum(Number(d.freeGB) || 0, 1)} ${unit}` : `— ${unit}`;
@@ -3311,24 +4316,45 @@
       refreshBtn.title = t("device.refresh");
       refreshBtn.setAttribute("aria-label", t("device.refresh"));
     }
+    renderInstallDeviceSelect();
   }
 
   async function refreshDevice(showToast) {
     if (!REAL) return null;
     if (state.restartLocked) return null;
     const btn = $("#homeDevRefresh");
+    const mbtn = $("#devModalRefresh");
     if (btn) { btn.classList.add("is-busy"); btn.disabled = true; }
+    if (mbtn) { mbtn.classList.add("is-busy"); mbtn.disabled = true; }
     let res = null;
     try {
       res = await api.device.list();
     } catch (e) {
       res = { ok: false, devices: [], error: errText(e) };
     }
-    const dev = res && res.ok && Array.isArray(res.devices) && res.devices.length ? res.devices[0] : null;
+    const list = res && res.ok && Array.isArray(res.devices) ? res.devices.filter((d) => d && d.udid) : [];
+    state.devices = list;
+    const last = String(state.settings.lastDeviceUdid || "");
+    const dev = list.find((d) => d.udid === state.selectedUdid) || list.find((d) => d.udid === last) || list[0] || null;
+    const nextUdid = dev ? String(dev.udid) : "";
+    state.selectedUdid = nextUdid;
     state.device = dev;
+    if (state.installedApps && String(state.installedApps.udid || "") !== nextUdid) {
+      state.installedApps = { udid: "", apps: [], loading: false, error: "", loaded: false, at: 0, query: "" };
+    }
     updateDeviceUi();
     renderStats(false);
     if (btn) { btn.classList.remove("is-busy"); btn.disabled = false; }
+    if (mbtn) { mbtn.classList.remove("is-busy"); mbtn.disabled = false; }
+    const dmodal = $("#deviceModal");
+    if (dmodal && !dmodal.hidden) {
+      if (dev) {
+        renderDeviceModal();
+        loadInstalledApps(dev.udid, true).catch(() => {});
+      } else {
+        closeDeviceModal();
+      }
+    }
     if (showToast) {
       if (dev) toast(t("toast.deviceConnected", { name: dev.name || "iPhone" }), "success");
       else toast(t("toast.installNoDevice"), "warning");
@@ -3368,6 +4394,24 @@
   async function installDownloadEntry(dl) {
     if (!REAL || !dl) return { ok: false };
     if (dl.installing || dl.installed) return { ok: false };
+    if (dl.jobId && api.queue && typeof api.queue.install === "function") {
+      let res = null;
+      try {
+        res = await api.queue.install(dl.jobId, "");
+      } catch (e) {
+        res = { ok: false, error: errText(e) };
+      }
+      if (!res || !res.ok) {
+        const err = String((res && res.error) || "");
+        const appName = (appById(dl.appId) || {}).name || dl.name || "IPA";
+        if (err === "no-device") toast(t("toast.installNoDevice"), "warning");
+        else if (err === "no-file") toast(t("toast.installNoFile", { name: appName }), "warning");
+        else if (err === "busy" || err === "not-found" || err === "not-done") {
+          if (err !== "busy") toast(t("toast.installError", { error: trimText(err, 160) }), "error");
+        }
+      }
+      return res || { ok: false };
+    }
     const app = appById(dl.appId);
     const jobId = newInstallJobId("dl");
     dl.installing = true;
@@ -3381,6 +4425,9 @@
       dl.installLine = "";
     }
     dl.installed = !!(res && res.ok);
+    if (!dl.installed && res && res.error && res.error !== "no-device" && res.error !== "no-file") {
+      dl.installError = trimText(res.error, 240);
+    }
     if (state.view === "downloads") renderDownloads();
     return res;
   }
@@ -3551,12 +4598,28 @@
     let s = null;
     try { s = await api.settings.get(); } catch { s = null; }
     if (!s || typeof s !== "object") return;
+    state.settings = { ...state.settings, ...s };
     if (typeof s.autoInstall === "boolean") state.autoInstall = s.autoInstall;
     if (typeof s.purchaseOnDownload === "boolean") state.purchaseOnDownload = s.purchaseOnDownload;
     if (typeof s.autoUpdate === "boolean") state.autoUpdate = s.autoUpdate;
     if (typeof s.downloadsDir === "string" && s.downloadsDir) state.downloadsDir = s.downloadsDir;
+    state.settings.autoInstall = state.autoInstall;
+    state.settings.purchaseOnDownload = state.purchaseOnDownload;
+    state.settings.autoUpdate = state.autoUpdate;
+    if (!state.scaleSet && Number.isFinite(Number(s.uiScale))) {
+      const sc = normalizeScale(s.uiScale);
+      if (sc !== state.scale) setScale(sc, { silent: true, noSave: true });
+      else renderScaleUi();
+    }
+    const par = Math.max(1, Math.min(4, Number(state.settings.maxParallel) || 2));
+    state.queue.maxParallel = par;
+    state.settings.maxParallel = par;
+    const speed = Math.max(0, Number(state.settings.speedLimitKBps) || 0);
+    state.queue.speedLimitKBps = speed;
+    state.settings.speedLimitKBps = speed;
     savePrefs();
     renderSettingsState();
+    syncQueueBar();
     updatePathsUi();
   }
 
@@ -3564,9 +4627,22 @@
     if (!REAL) return null;
     try {
       const res = await api.settings.set(patch);
-      if (res && typeof res.downloadsDir === "string" && res.downloadsDir) {
-        state.downloadsDir = res.downloadsDir;
-        updatePathsUi();
+      if (!res || res.ok === false) {
+        const detail = res && res.error ? trimText(res.error, 140) : "—";
+        toast(t("toast.settingsError", { error: detail }), "error");
+        return null;
+      }
+      if (typeof res === "object") {
+        state.settings = { ...state.settings, ...res };
+        if (typeof res.autoInstall === "boolean") state.autoInstall = res.autoInstall;
+        if (typeof res.purchaseOnDownload === "boolean") state.purchaseOnDownload = res.purchaseOnDownload;
+        if (typeof res.autoUpdate === "boolean") state.autoUpdate = res.autoUpdate;
+        if (typeof res.downloadsDir === "string" && res.downloadsDir) {
+          state.downloadsDir = res.downloadsDir;
+          updatePathsUi();
+        }
+        if (res.maxParallel != null) state.queue.maxParallel = Math.max(1, Math.min(4, Number(res.maxParallel) || 2));
+        if (res.speedLimitKBps != null) state.queue.speedLimitKBps = Math.max(0, Number(res.speedLimitKBps) || 0);
       }
       return res;
     } catch (e) {
@@ -3615,11 +4691,87 @@
     } catch { return raw; }
   }
 
+  const VERSION_MEM = new Map();
+  const VERSION_MEM_TTL = 5 * 60 * 1000;
+  let versionsPrefetchId = 0;
+  let versionsPrefetchTimer = 0;
+
+  function rememberVersions(appId, res) {
+    if (!appId || !res || !res.ok || !Array.isArray(res.versions) || !res.versions.length) return;
+    VERSION_MEM.set(Number(appId), { at: Date.now(), res });
+    if (VERSION_MEM.size > 160) {
+      const first = VERSION_MEM.keys().next().value;
+      VERSION_MEM.delete(first);
+    }
+  }
+
+  function applyVersionsResult(app, res, opts = {}) {
+    if (!app || state.modalAppId !== app.id) return;
+    if (opts.busy != null) state.versionsBusy = !!opts.busy;
+    const cur = String(app.ver || "");
+    state.versionsError = "";
+    if (res && res.ok && Array.isArray(res.versions) && res.versions.length) {
+      const list = res.versions
+        .map((v) => ({
+          version: String((v && v.version) || ""),
+          versionId: v && v.externalId != null ? String(v.externalId) : "",
+          releaseDate: (v && v.releaseDate) || "",
+          minOS: (v && v.minOS) || ""
+        }))
+        .filter((v) => v.version);
+      if (cur && !list.some((v) => v.version === cur)) {
+        list.unshift({ version: cur, versionId: "", releaseDate: "", minOS: "" });
+      }
+      state.modalVersions = list;
+      const sel = state.selectedVersion;
+      if (sel && sel.appId === app.id && sel.versionId) {
+        const still = list.find((v) => String(v.versionId || "") === String(sel.versionId));
+        if (!still) state.selectedVersion = { appId: app.id, version: cur, versionId: "", minOS: String(app.min || "") };
+      }
+    } else {
+      state.modalVersions = cur ? [{ version: cur, versionId: "", releaseDate: "", minOS: "" }] : [];
+      state.versionsError = t("modal.versionsError");
+    }
+    renderVersionList();
+  }
+
+  function prefetchVersions(appId) {
+    if (!REAL || !appId || state.restartLocked || state.modalAppId) return;
+    const app = appById(appId);
+    if (!app || app.masked || app.delisted) return;
+    const hit = VERSION_MEM.get(appId);
+    if (hit && Date.now() - hit.at < VERSION_MEM_TTL) return;
+    if (versionsPrefetchId) return;
+    versionsPrefetchId = appId;
+    let req = null;
+    try { req = api.versions(appId, app.bundle || undefined, true); } catch (e) { req = Promise.resolve(null); }
+    Promise.resolve(req).then((res) => {
+      rememberVersions(appId, res);
+    }).catch(() => { }).finally(() => {
+      if (versionsPrefetchId === appId) versionsPrefetchId = 0;
+    });
+  }
+
+  function scheduleVersionsPrefetch(appId) {
+    if (!REAL || !appId || state.restartLocked) return;
+    if (versionsPrefetchTimer) clearTimeout(versionsPrefetchTimer);
+    versionsPrefetchTimer = window.setTimeout(() => {
+      versionsPrefetchTimer = 0;
+      prefetchVersions(Number(appId));
+    }, 220);
+  }
+
   function prepareVersions(app) {
     if (!REAL || !app) return;
-    state.selectedVersion = { appId: app.id, version: String(app.ver || ""), versionId: "" };
+    state.selectedVersion = { appId: app.id, version: String(app.ver || ""), versionId: "", minOS: String(app.min || "") };
     state.modalVersions = [];
     state.versionsError = "";
+    const memo = VERSION_MEM.get(app.id);
+    if (memo && Date.now() - memo.at < VERSION_MEM_TTL) {
+      state.versionsBusy = false;
+      applyVersionsResult(app, memo.res, { busy: false });
+      return;
+    }
     state.versionsBusy = true;
     renderVersionList();
     const appId = app.id;
@@ -3629,34 +4781,12 @@
       req = Promise.resolve({ ok: false, error: errText(e) });
     }
     Promise.resolve(req).then((res) => {
+      rememberVersions(appId, res);
       if (state.modalAppId !== appId) return;
-      state.versionsBusy = false;
-      const cur = String(app.ver || "");
-      if (res && res.ok && Array.isArray(res.versions) && res.versions.length) {
-        const list = res.versions
-          .map((v) => ({
-            version: String((v && v.version) || ""),
-            versionId: v && v.externalId != null ? String(v.externalId) : "",
-            releaseDate: (v && v.releaseDate) || "",
-            minOS: (v && v.minOS) || ""
-          }))
-          .filter((v) => v.version);
-        if (cur && !list.some((v) => v.version === cur)) {
-          list.unshift({ version: cur, versionId: "", releaseDate: "", minOS: "" });
-        }
-        state.modalVersions = list;
-      } else {
-        state.modalVersions = cur ? [{ version: cur, versionId: "", releaseDate: "", minOS: "" }] : [];
-        state.versionsError = t("modal.versionsError");
-      }
-      renderVersionList();
+      applyVersionsResult(app, res, { busy: false });
     }).catch(() => {
       if (state.modalAppId !== appId) return;
-      state.versionsBusy = false;
-      const cur = String(app.ver || "");
-      state.modalVersions = cur ? [{ version: cur, versionId: "", releaseDate: "", minOS: "" }] : [];
-      state.versionsError = t("modal.versionsError");
-      renderVersionList();
+      applyVersionsResult(app, null, { busy: false });
     });
   }
 
@@ -3689,8 +4819,11 @@
     }
     if (metaEl) metaEl.textContent = t("modal.versionsCount", { n: list.length });
     const sel = state.selectedVersion && state.selectedVersion.appId === state.modalAppId ? state.selectedVersion : null;
+    const haveIos = currentDeviceIos();
     listEl.innerHTML = list.map((v, i) => {
       const isSel = !!sel && String(sel.version) === v.version && String(sel.versionId || "") === String(v.versionId || "");
+      const need = String(v.minOS || app.min || "");
+      const incompat = !!(haveIos && need && iosCompare(haveIos, need) < 0);
       const tags = [];
       if (i === 0) tags.push(t("modal.versionLatest"));
       if (curVer && v.version === curVer) tags.push(t("modal.versionCurrent"));
@@ -3698,8 +4831,9 @@
       if (v.releaseDate) parts.push(t("modal.versionDate", { date: formatVerDate(v.releaseDate) }));
       if (v.minOS) parts.push(`iOS ${v.minOS}+`);
       const meta = parts.join(" · ");
-      return `<button class="ver-option${isSel ? " is-selected" : ""}" type="button" role="radio" aria-checked="${isSel ? "true" : "false"}" data-version-index="${i}">
-        <span class="ver-option-main"><b>v${esc(v.version)}</b>${tags.map((x) => `<span class="ver-option-tag">${esc(x)}</span>`).join("")}${meta ? `<span class="ver-option-meta">${esc(meta)}</span>` : ""}</span>
+      const warnTag = incompat ? `<span class="ver-option-tag is-warn" title="${escAttr(t("toast.compatWarn", { need, have: haveIos }))}">${esc(t("compat.noShort"))}</span>` : "";
+      return `<button class="ver-option${isSel ? " is-selected" : ""}${incompat ? " is-incompat" : ""}" type="button" role="radio" aria-checked="${isSel ? "true" : "false"}" data-version-index="${i}">
+        <span class="ver-option-main"><b>v${esc(v.version)}</b>${tags.map((x) => `<span class="ver-option-tag">${esc(x)}</span>`).join("")}${warnTag}${meta ? `<span class="ver-option-meta">${esc(meta)}</span>` : ""}</span>
         <span class="ver-option-check">${ICON.check}</span>
       </button>`;
     }).join("");
@@ -3709,8 +4843,9 @@
     if (!REAL) return;
     const v = state.modalVersions[Number(index)];
     if (!v || !state.modalAppId) return;
-    state.selectedVersion = { appId: state.modalAppId, version: v.version, versionId: v.versionId || "" };
+    state.selectedVersion = { appId: state.modalAppId, version: v.version, versionId: v.versionId || "", minOS: String(v.minOS || "") };
     renderVersionList();
+    updateModalCompat(appById(state.modalAppId));
     updateModalButton();
   }
 
@@ -3775,6 +4910,52 @@
     }
     const version = String((opts.version != null ? opts.version : app.ver) || "");
     const versionId = String(opts.versionId || "");
+    if (api.queue && typeof api.queue.add === "function") {
+      let res = null;
+      try {
+        res = await api.queue.add({
+          appId: app.id,
+          bundle: app.bundle || "",
+          version,
+          versionId,
+          name: app.name,
+          purchase: !!state.purchaseOnDownload,
+          size: Number(app.size) || 0
+        });
+      } catch (e) {
+        res = { ok: false, error: errText(e) };
+      }
+      if (!res || !res.ok) {
+        if (res && res.needsAuth) {
+          state.auth = { ok: false, email: "", name: "", storefront: "" };
+          state.authLoaded = true;
+          refreshAuthUi();
+          toast(t("login.sessionExpired"), "warning");
+          openLoginModal();
+          return null;
+        }
+        const detail = (res && (res.error || res.text)) || "";
+        toast(detail ? t("toast.downloadError", { error: trimText(detail, 200) }) : t("toast.downloadFailedGeneric"), "error");
+        return null;
+      }
+      let snap = null;
+      try { snap = await api.queue.state(); } catch { snap = null; }
+      if (snap && Array.isArray(snap.jobs)) {
+        applyQueueState(snap);
+      } else if (res.job) {
+        const prevJobs = Array.isArray(state.queue.jobs) ? state.queue.jobs.slice() : [];
+        const idx = prevJobs.findIndex((j) => j && j.id === res.job.id);
+        if (idx >= 0) prevJobs[idx] = res.job;
+        else prevJobs.unshift(res.job);
+        applyQueueState({ jobs: prevJobs, active: state.queue.active, maxParallel: state.queue.maxParallel, speedLimitKBps: state.queue.speedLimitKBps });
+      }
+      if (!res.existing) {
+        if (app.masked || app.delisted) toast(t("toast.restoreStarted", { store: app.storeName || app.name }), "info");
+        else toast(t("toast.downloadStartedVersion", { version: version || "—", name: app.name }), "info");
+      }
+      switchView("downloads");
+      return state.downloads.find((d) => d.appId === app.id) || null;
+    }
     const seq = ++state.dlSeq;
     const jobId = `dl-${Date.now()}-${seq}`;
     const dl = {
@@ -3852,6 +5033,569 @@
   }
 
 
+  function iosCompare(a, b) {
+    const parse = (v) => String(v == null ? "" : v).split(/[^0-9]+/).filter((x) => x !== "").map((n) => Number(n) || 0);
+    const pa = parse(a);
+    const pb = parse(b);
+    const len = Math.max(pa.length, pb.length);
+    if (!len) return 0;
+    for (let i = 0; i < len; i += 1) {
+      const x = pa[i] || 0;
+      const y = pb[i] || 0;
+      if (x !== y) return x > y ? 1 : -1;
+    }
+    return 0;
+  }
+
+  function currentDeviceIos() {
+    const d = REAL ? state.device : null;
+    return d && d.ios ? String(d.ios) : "";
+  }
+
+  function effectiveMinOS(app) {
+    if (!app) return "";
+    const sel = state.selectedVersion && Number(state.selectedVersion.appId) === Number(app.id) ? state.selectedVersion : null;
+    return String((sel && sel.minOS) || app.min || "");
+  }
+
+  function updateModalCompat(app) {
+    const compat = $("#modalCompat");
+    const inst = $("#modalInstalled");
+    const have = currentDeviceIos();
+    const need = effectiveMinOS(app);
+    if (compat) {
+      compat.classList.remove("is-warn", "is-err", "is-ok");
+      compat.removeAttribute("title");
+      if (!app || !have || !need) {
+        compat.hidden = true;
+        compat.textContent = "";
+      } else if (iosCompare(have, need) >= 0) {
+        compat.hidden = false;
+        compat.classList.add("is-ok");
+        compat.textContent = t("compat.ok", { need });
+      } else {
+        compat.hidden = false;
+        compat.classList.add("is-warn");
+        compat.textContent = t("compat.fail", { need, have });
+        compat.title = t("toast.compatWarn", { need, have });
+      }
+    }
+    if (inst) {
+      inst.classList.remove("is-warn", "is-err", "is-ok");
+      inst.removeAttribute("title");
+      const ia = state.installedApps || {};
+      const dev = state.device;
+      let hit = null;
+      const bundle = app && app.bundle ? String(app.bundle).toLowerCase() : "";
+      if (bundle && dev && ia.loaded && Array.isArray(ia.apps) && String(ia.udid || "") === String(dev.udid || "")) {
+        hit = ia.apps.find((x) => x && String(x.bundle || "").toLowerCase() === bundle) || null;
+      }
+      if (hit) {
+        const hv = hit.version ? ` v${String(hit.version).replace(/^v/i, "")}` : "";
+        inst.hidden = false;
+        inst.classList.add("is-ok");
+        inst.textContent = t("compat.installed", { version: hv });
+      } else {
+        inst.hidden = true;
+        inst.textContent = "";
+      }
+    }
+  }
+
+  function renderInstallDeviceSelect() {
+    const sel = $("#setInstallDevice");
+    if (!sel) return;
+    const saved = String(state.settings.autoInstallDevice == null ? "" : state.settings.autoInstallDevice);
+    const devices = Array.isArray(state.devices) ? state.devices : [];
+    const opts = [
+      `<option value="">${esc(t("settings.installDeviceFirst"))}</option>`,
+      `<option value="last">${esc(t("settings.installDeviceLast"))}</option>`
+    ];
+    const seen = new Set();
+    devices.forEach((d) => {
+      if (!d || !d.udid) return;
+      const id = String(d.udid);
+      seen.add(id);
+      const label = [d.name || "iPhone", d.modelName || d.model || d.product || ""].filter(Boolean).join(" · ");
+      opts.push(`<option value="${escAttr(id)}">${esc(label)}</option>`);
+    });
+    if (saved && saved !== "last" && !seen.has(saved)) {
+      opts.push(`<option value="${escAttr(saved)}">${esc(t("settings.installDeviceSaved"))}</option>`);
+    }
+    sel.innerHTML = opts.join("");
+    const has = Array.from(sel.options).some((o) => o.value === saved);
+    sel.value = has ? saved : "";
+  }
+
+  function doctorStatusIcon(status) {
+    if (status === "ok") return ICON.check;
+    if (status === "warn") return ICON.alert;
+    return ICON.x;
+  }
+
+  function renderDoctor() {
+    const list = $("#doctorList");
+    const pill = $("#doctorPill");
+    const pillText = $("#doctorPillText");
+    const runBtn = $("#doctorRunBtn");
+    const fixBtn = $("#doctorFixBtn");
+    const exportBtn = $("#doctorExportBtn");
+    const d = state.doctor || {};
+    const working = !!(d.busy || d.fixing);
+    const checks = Array.isArray(d.checks) ? d.checks : [];
+    if (list) {
+      list.classList.toggle("is-busy", working);
+      if (!checks.length) {
+        let msg = REAL ? t("doctor.empty") : t("doctor.desktopOnly");
+        if (d.busy) msg = t("doctor.checking");
+        else if (d.fixing) msg = t("doctor.fixing");
+        list.innerHTML = `<div class="doctor-empty">${esc(msg)}</div>`;
+      } else {
+        list.innerHTML = checks.map((c) => {
+          const status = c && (c.status === "ok" || c.status === "warn" || c.status === "error") ? c.status : "warn";
+          const id = c && c.id ? String(c.id) : "";
+          const key = `doctor.check.${id}`;
+          const raw = t(key);
+          const name = raw === key ? (id || "—") : raw;
+          const detail = c && c.detail ? trimText(c.detail, 220) : "";
+          const pcls = status === "ok" ? " pill-teal" : status === "warn" ? " is-warn" : " is-err";
+          return `<div class="doctor-check is-${status}">
+            <div class="doctor-check-main">
+              <span class="doctor-check-dot" aria-hidden="true"></span>
+              <div class="doctor-check-copy">
+                <div class="doctor-check-name">${esc(name)}</div>
+                ${detail ? `<div class="doctor-check-detail">${esc(detail)}</div>` : ""}
+              </div>
+            </div>
+            <span class="pill doctor-check-pill${pcls}" aria-hidden="true">${doctorStatusIcon(status)}</span>
+          </div>`;
+        }).join("");
+      }
+    }
+    let pcls = "";
+    let ptext = t("doctor.ready");
+    if (d.fixing) { pcls = "is-busy"; ptext = t("doctor.fixing"); }
+    else if (d.busy) { pcls = "is-busy"; ptext = t("doctor.checking"); }
+    else if (d.exporting) { pcls = "is-busy"; ptext = t("doctor.exporting"); }
+    else if (checks.length) {
+      const errs = Math.max(0, Number(d.errors) || 0);
+      const warns = Math.max(0, Number(d.warns) || 0);
+      if (errs > 0) { pcls = "is-err"; ptext = t("doctor.errors", { n: errs }); }
+      else if (warns > 0) { pcls = "is-warn"; ptext = t("doctor.warns", { n: warns }); }
+      else { pcls = "is-ok"; ptext = t("doctor.ok"); }
+    }
+    if (pill) {
+      pill.classList.remove("is-ok", "is-warn", "is-err", "is-busy");
+      if (pcls) pill.classList.add(pcls);
+    }
+    if (pillText) setText(pillText, ptext);
+    if (runBtn) {
+      runBtn.disabled = working;
+      runBtn.classList.toggle("is-busy", !!d.busy);
+    }
+    const hasFixable = checks.some((c) => c && c.fixable && c.status !== "ok");
+    if (fixBtn) {
+      fixBtn.hidden = !hasFixable || working;
+      fixBtn.disabled = working;
+      fixBtn.classList.toggle("is-busy", !!d.fixing);
+    }
+    if (exportBtn) {
+      exportBtn.disabled = !!d.exporting || working;
+      exportBtn.classList.toggle("is-busy", !!d.exporting);
+      const expTxt = exportBtn.querySelector("span");
+      if (expTxt) setText(expTxt, d.exporting ? t("doctor.exporting") : t("doctor.export"));
+    }
+  }
+
+  async function runDoctor(showToast) {
+    if (!REAL || !api.doctor || state.doctor.busy) return null;
+    state.doctor.busy = true;
+    renderDoctor();
+    let res = null;
+    try {
+      res = await api.doctor.run(state.lang);
+    } catch (e) {
+      res = { ok: false, error: errText(e), checks: [] };
+    }
+    state.doctor.busy = false;
+    state.doctorLoaded = true;
+    if (res && res.ok !== false && Array.isArray(res.checks)) {
+      state.doctor.checks = res.checks;
+      state.doctor.checkedAt = Number(res.checkedAt) || Date.now();
+      state.doctor.errors = Math.max(0, Number(res.errors) || res.checks.filter((c) => c && c.status === "error").length);
+      state.doctor.warns = Math.max(0, Number(res.warns) || res.checks.filter((c) => c && c.status === "warn").length);
+      renderDoctor();
+      if (showToast) {
+        const problems = state.doctor.errors + state.doctor.warns;
+        if (problems === 0) toast(t("doctor.toastOk"), "success");
+        else toast(t("doctor.toastProblems", { n: problems }), state.doctor.errors > 0 ? "error" : "warning");
+      }
+      return res;
+    }
+    renderDoctor();
+    if (showToast) {
+      const detail = res && res.error ? trimText(res.error, 160) : "—";
+      toast(t("doctor.toastError", { error: detail }), "error");
+    }
+    return res;
+  }
+
+  function doctorCheckName(id) {
+    const key = `doctor.check.${id}`;
+    const v = t(key);
+    return v === key ? String(id || "—") : v;
+  }
+
+  async function fixDoctor() {
+    if (!REAL || !api.doctor || state.doctor.busy || state.doctor.fixing) return null;
+    state.doctor.fixing = true;
+    renderDoctor();
+    let res = null;
+    try {
+      res = await api.doctor.fix(state.lang);
+    } catch (e) {
+      res = { ok: false, error: errText(e) };
+    }
+    state.doctor.fixing = false;
+    renderDoctor();
+    if (!res || res.ok === false) {
+      const detail = res && res.error ? trimText(res.error, 160) : "—";
+      toast(t("doctor.toastError", { error: detail }), "error");
+      await runDoctor(false);
+      return res;
+    }
+    const fixed = Array.isArray(res.fixed) ? res.fixed : [];
+    const remaining = Array.isArray(res.remaining) ? res.remaining : [];
+    if (fixed.length) toast(t("doctor.toastFixed", { list: fixed.map(doctorCheckName).join(", ") }), "success");
+    if (res.restartRequired || res.staged) toast(t("doctor.toastRestart"), "warning");
+    if (remaining.length) toast(t("doctor.toastRemaining", { n: remaining.length }), "warning");
+    await runDoctor(false);
+    try { loadLibrary(false).catch(() => {}); } catch { }
+    return res;
+  }
+
+  async function exportDoctor() {
+    if (!REAL || !api.doctor || state.doctor.exporting || state.doctor.busy || state.doctor.fixing) return null;
+    state.doctor.exporting = true;
+    renderDoctor();
+    let res = null;
+    try {
+      res = await api.doctor.exportLog(state.lang);
+    } catch (e) {
+      res = { ok: false, error: errText(e) };
+    }
+    state.doctor.exporting = false;
+    renderDoctor();
+    if (res && res.ok) {
+      toast(t("doctor.exported", { path: trimText(res.path || "—", 180) }), "success");
+      return res;
+    }
+    if (res && res.canceled) return res;
+    const detail = res && res.error ? trimText(res.error, 160) : "—";
+    toast(t("doctor.exportError", { error: detail }), "error");
+    return res;
+  }
+
+  async function loadInstalledApps(udid, force) {
+    if (!REAL || !api.device || typeof api.device.installedApps !== "function") return null;
+    const id = String(udid || (state.device && state.device.udid) || "");
+    const cur = state.installedApps || { udid: "", apps: [], loading: false, error: "", loaded: false, at: 0, query: "" };
+    if (!id) {
+      state.installedApps = { ...cur, udid: "", apps: [], loading: false, error: "", loaded: false, at: 0 };
+      renderDeviceApps();
+      return null;
+    }
+    const same = String(cur.udid || "") === id;
+    if (!force && same) {
+      if (cur.loading) return null;
+      if (cur.loaded && Date.now() - (Number(cur.at) || 0) < 30000) {
+        renderDeviceApps();
+        return cur;
+      }
+    }
+    state.installedApps = {
+      udid: id,
+      apps: same ? cur.apps || [] : [],
+      loading: true,
+      error: "",
+      loaded: false,
+      at: same ? Number(cur.at) || 0 : 0,
+      query: same ? String(cur.query || "") : ""
+    };
+    renderDeviceApps();
+    let res = null;
+    try {
+      res = await api.device.installedApps(id);
+    } catch (e) {
+      res = { ok: false, apps: [], error: errText(e) };
+    }
+    const curNow = state.installedApps || {};
+    if (String(curNow.udid || "") !== id) return null;
+    const ok = !!(res && res.ok);
+    state.installedApps = {
+      udid: id,
+      apps: ok && Array.isArray(res.apps) ? res.apps : [],
+      loading: false,
+      error: ok ? "" : String((res && res.error) || "—"),
+      loaded: ok,
+      at: Date.now(),
+      query: String(curNow.query || "")
+    };
+    renderDeviceApps();
+    if (state.modalAppId) updateModalCompat(appById(state.modalAppId));
+    return state.installedApps;
+  }
+
+  function renderDeviceApps() {
+    const list = $("#devAppsList");
+    const meta = $("#devAppsMeta");
+    if (!list) return;
+    const ia = state.installedApps || {};
+    const d = state.device;
+    const q = String(ia.query || "").trim().toLowerCase();
+    const mismatch = !!(d && ia.udid && String(ia.udid) !== String(d.udid || ""));
+    const all = !mismatch && Array.isArray(ia.apps) ? ia.apps : [];
+    const loading = !!ia.loading || (!!d && mismatch);
+    const filtered = q ? all.filter((a) => {
+      const name = String((a && a.name) || "").toLowerCase();
+      const bundle = String((a && a.bundle) || "").toLowerCase();
+      return name.includes(q) || bundle.includes(q);
+    }) : all;
+    if (meta) {
+      if (loading) setText(meta, "…");
+      else if (q) setText(meta, `${filtered.length} / ${all.length}`);
+      else setText(meta, t("device.appsCount", { n: all.length }));
+    }
+    if (!d) {
+      list.innerHTML = `<div class="device-apps-msg">${esc(t("device.appsEmpty"))}</div>`;
+      return;
+    }
+    if (loading && !all.length) {
+      list.innerHTML = `<div class="device-apps-msg">${esc(t("device.appsLoading"))}</div>`;
+      return;
+    }
+    if (!all.length) {
+      const msg = ia.error ? t("device.appsError", { error: trimText(ia.error, 140) }) : t("device.appsEmpty");
+      list.innerHTML = `<div class="device-apps-msg">${esc(msg)}</div>`;
+      return;
+    }
+    if (!filtered.length) {
+      list.innerHTML = `<div class="device-apps-msg">${esc(t("device.appsEmpty"))}</div>`;
+      return;
+    }
+    list.innerHTML = filtered.map((a) => {
+      const nm = String((a && a.name) || (a && a.bundle) || "App");
+      const bd = String((a && a.bundle) || "");
+      const vr = String((a && a.version) || "").replace(/^v/i, "");
+      return `<div class="device-app-row">
+        <div class="device-app-copy">
+          <div class="device-app-name">${esc(nm)}</div>
+          <div class="device-app-bundle">${esc(bd || "—")}</div>
+        </div>
+        ${vr ? `<span class="device-app-ver">v${esc(vr)}</span>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  function renderDeviceModal() {
+    const d = state.device;
+    if (!d) return;
+    const set = (sel, val) => { const el = $(sel); if (el) el.textContent = val; };
+    set("#devModalName", d.name || "iPhone");
+    const connected = d.connected !== false;
+    const pill = $("#devModalPill");
+    if (pill) {
+      pill.classList.toggle("pill-teal", connected);
+      pill.classList.toggle("is-off", !connected);
+      const txt = pill.querySelector("span");
+      if (txt) {
+        const key = connected ? "device.connected" : "device.offline";
+        txt.dataset.i18n = key;
+        txt.textContent = t(key);
+      }
+    }
+    const model = d.modelName || d.model || d.product || "—";
+    set("#devModalModelPill", model);
+    set("#devModalIos", d.ios ? `iOS ${d.ios}` : "—");
+    set("#devModalModel", model);
+    set("#devModalBattery", Number(d.battery) >= 0 ? `${Math.round(Number(d.battery))}%${d.charging ? ` · ${t("device.charging")}` : ""}` : "—");
+    const total = Math.max(0, Number(d.totalGB) || 0);
+    const free = Math.max(0, Number(d.freeGB) || 0);
+    const used = Math.max(0, total - free);
+    const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((used / total) * 100))) : 0;
+    const unit = t("unit.gb");
+    set("#devModalStorage", total > 0 ? t("device.storageValue", { free: fmtNum(free, 1), total: fmtNum(total, 1), unit }) : "—");
+    const fill = $("#devModalMeterFill");
+    if (fill) fill.style.width = `${pct}%`;
+    set("#devModalUsed", total > 0 ? t("device.used", { used: fmtNum(used, 1) }) : "—");
+    set("#devModalUsedPct", total > 0 ? `${pct}%` : "—");
+    set("#devModalUdid", d.udid || "—");
+    const udidBtn = $("#devModalUdidBtn");
+    if (udidBtn) udidBtn.disabled = !d.udid;
+    const refresh = $("#devModalRefresh");
+    if (refresh && !state.restartLocked) {
+      refresh.title = t("device.refresh");
+      refresh.setAttribute("aria-label", t("device.refresh"));
+    }
+    renderDeviceApps();
+  }
+
+  let deviceModalLastFocus = null;
+
+  function openDeviceModal() {
+    if (!REAL) return;
+    if (!state.device) {
+      toast(t("toast.installNoDevice"), "warning");
+      return;
+    }
+    const modal = $("#deviceModal");
+    if (!modal || state.restartLocked) return;
+    deviceModalLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const search = $("#devAppsSearch");
+    if (search) search.value = "";
+    state.installedApps = { ...state.installedApps, query: "" };
+    renderDeviceModal();
+    modal.hidden = false;
+    syncBodyModalClass();
+    const udid = String(state.device.udid || "");
+    loadInstalledApps(udid, false).catch(() => {});
+    requestAnimationFrame(() => {
+      const card = modal.querySelector(".modal-card");
+      if (card) { try { card.focus({ preventScroll: true }); } catch { } }
+    });
+  }
+
+  function closeDeviceModal() {
+    const modal = $("#deviceModal");
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    syncBodyModalClass();
+    if (deviceModalLastFocus && document.contains(deviceModalLastFocus)) {
+      try { deviceModalLastFocus.focus({ preventScroll: true }); } catch { }
+    }
+    deviceModalLastFocus = null;
+  }
+
+  async function handleDropFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length || !REAL) return;
+    const ipaFiles = files.filter((f) => f && /\.ipa$/i.test(String(f.name || "")));
+    if (!ipaFiles.length) {
+      toast(t("toast.importNotIpa"), "warning");
+      return;
+    }
+    let imported = 0;
+    let existing = 0;
+    let failed = 0;
+    let lastNew = null;
+    for (const f of ipaFiles) {
+      let filePath = "";
+      try {
+        filePath = api && typeof api.pathForFile === "function" ? String(api.pathForFile(f) || "") : "";
+      } catch { filePath = ""; }
+      if (!filePath) {
+        failed += 1;
+        toast(t("toast.importError", { error: trimText(f.name || "—", 120) }), "error");
+        continue;
+      }
+      let res = null;
+      try {
+        res = await api.library.import(filePath);
+      } catch (e) {
+        res = { ok: false, error: errText(e) };
+      }
+      if (res && res.ok) {
+        const nm = res.name || (res.meta && res.meta.name) || f.name || "IPA";
+        if (res.existing) {
+          existing += 1;
+          toast(t("toast.importExisting", { name: nm }), "info");
+        } else {
+          imported += 1;
+          lastNew = res;
+          toast(t("toast.imported", { name: nm }), "success");
+        }
+      } else {
+        failed += 1;
+        toast(t("toast.importError", { error: trimText((res && res.error) || "—", 160) }), "error");
+      }
+    }
+    try { await loadLibrary(false); } catch { }
+    if (imported + existing > 0) switchView("ipa");
+    if (lastNew && imported === 1 && existing === 0 && failed === 0) {
+      let dev = state.device;
+      if (!dev) {
+        try { dev = await refreshDevice(false); } catch { dev = null; }
+      }
+      if (dev) {
+        const app = appForLibraryFile(lastNew.meta || {}, lastNew.name || lastNew.file || "IPA");
+        const jobId = newInstallJobId("drop");
+        const f = state.files.find((x) => x.file === lastNew.file);
+        if (f) {
+          f.installing = true;
+          f.installJobId = jobId;
+          f.installLine = "";
+          if (state.view === "ipa") renderIpa();
+        }
+        installFile(lastNew.file, app || appById(Number(lastNew.meta && lastNew.meta.appId) || 0), jobId).then((res) => {
+          if (f) {
+            if (f.installJobId === jobId) {
+              f.installing = false;
+              f.installJobId = "";
+              f.installLine = "";
+            }
+            f.installed = !!(res && res.ok);
+            if (state.view === "ipa") renderIpa();
+          }
+        }).catch(() => {
+          if (f) {
+            f.installing = false;
+            f.installJobId = "";
+            if (state.view === "ipa") renderIpa();
+          }
+        });
+      }
+    }
+  }
+
+  function onQueueEvent(ev) {
+    if (!REAL || !ev || !ev.type) return;
+    const job = ev.job || null;
+    const appId = Number(job && job.appId) || 0;
+    const app = appId ? appById(appId) : null;
+    const name = (job && job.name) || (app && app.name) || "App";
+    if (ev.type === "done") {
+      if (!ev.auto) toast(t("toast.downloadDone", { name }), "success");
+      try { loadLibrary(false).catch(() => {}); } catch { }
+      try { loadPurchases(false).catch(() => {}); } catch { }
+    } else if (ev.type === "error") {
+      if (!ev.final) return;
+      if (job && job.needsAuth) {
+        state.auth = { ok: false, email: "", name: "", storefront: "" };
+        state.authLoaded = true;
+        refreshAuthUi();
+        toast(t("login.sessionExpired"), "warning");
+        openLoginModal();
+      } else {
+        const detail = (job && (job.error || job.text)) || "—";
+        toast(t("toast.downloadError", { error: trimText(detail, 200) }), "error");
+      }
+    } else if (ev.type === "installed") {
+      const deviceName = (job && (job.deviceName || job.targetUdid)) || (state.device && state.device.name) || "iPhone";
+      toast(t("toast.installed", { name, device: deviceName }), "success");
+      if (ev.deleted) toast(t("toast.installDeleted"), "info");
+      try { loadLibrary(false).catch(() => {}); } catch { }
+      try { loadPurchases(false).catch(() => {}); } catch { }
+    } else if (ev.type === "install-skip") {
+      toast(t("toast.installNoDevice"), "warning");
+    } else if (ev.type === "install-error") {
+      if (ev.auto) {
+        const detail = ev.error || (job && job.installError) || "—";
+        toast(t("toast.installError", { error: trimText(detail, 200) }), "error");
+      }
+    }
+    if (appId && state.modalAppId === appId) updateModalButton();
+  }
+
   function initRealEvents() {
     if (!REAL) return;
 
@@ -3862,6 +5606,137 @@
     });
     const devBtn = $("#homeDevRefresh");
     if (devBtn) devBtn.addEventListener("click", () => { refreshDevice(true); });
+    const devMore = $("#homeDevMore");
+    if (devMore) devMore.addEventListener("click", () => openDeviceModal());
+    const devSelect = $("#homeDevSelect");
+    if (devSelect) devSelect.addEventListener("change", () => {
+      const udid = String(devSelect.value || "");
+      const dev = state.devices.find((x) => x && String(x.udid) === udid) || null;
+      if (!dev) return;
+      state.selectedUdid = udid;
+      state.device = dev;
+      state.settings.lastDeviceUdid = udid;
+      if (state.installedApps && String(state.installedApps.udid || "") !== udid) {
+        state.installedApps = { udid: "", apps: [], loading: false, error: "", loaded: false, at: 0, query: "" };
+      }
+      updateDeviceUi();
+      renderStats(false);
+      saveSetting({ lastDeviceUdid: udid });
+      const dmodal = $("#deviceModal");
+      if (dmodal && !dmodal.hidden) {
+        renderDeviceModal();
+        loadInstalledApps(udid, false).catch(() => {});
+      }
+    });
+    const deviceModal = $("#deviceModal");
+    if (deviceModal) deviceModal.addEventListener("click", (e) => {
+      if (e.target.closest("[data-device-close]")) closeDeviceModal();
+    });
+    const devUdidBtn = $("#devModalUdidBtn");
+    if (devUdidBtn) devUdidBtn.addEventListener("click", async () => {
+      const udid = state.device && state.device.udid ? String(state.device.udid) : "";
+      if (!udid) return;
+      const ok = await copyText(udid);
+      toast(t(ok ? "device.udidCopied" : "toast.copyError"), ok ? "success" : "error");
+    });
+    const devRefreshBtn = $("#devModalRefresh");
+    if (devRefreshBtn) devRefreshBtn.addEventListener("click", () => { refreshDevice(false).catch(() => {}); });
+    const devSearch = $("#devAppsSearch");
+    if (devSearch) devSearch.addEventListener("input", () => {
+      state.installedApps = { ...state.installedApps, query: devSearch.value || "" };
+      renderDeviceApps();
+    });
+
+    const bindToggle = (sel, key, prefix, normalize) => {
+      const el = $(sel);
+      if (!el) return;
+      el.addEventListener("click", async () => {
+        if (state.restartLocked) return;
+        const cur = normalize(state.settings[key]);
+        const next = !cur;
+        state.settings[key] = next;
+        renderSettingsState();
+        const patch = {};
+        patch[key] = next;
+        const res = await saveSetting(patch);
+        if (!res) {
+          state.settings[key] = cur;
+          renderSettingsState();
+          return;
+        }
+        toast(t(`${prefix}${next ? "On" : "Off"}`), "info");
+      });
+    };
+    bindToggle("#autoDeleteToggle", "autoDeleteAfterInstall", "toast.autoDelete", (v) => !!v);
+    bindToggle("#launchToggle", "launchAtLogin", "toast.launch", (v) => !!v);
+    bindToggle("#trayToggle", "minimizeToTray", "toast.tray", (v) => !!v);
+    bindToggle("#notifyToggle", "notifications", "toast.notify", (v) => v !== false);
+    bindToggle("#bgChecksToggle", "backgroundChecks", "toast.bg", (v) => v !== false);
+
+    const applySpeedSelect = async (sel) => {
+      if (!sel) return;
+      const speed = Math.max(0, Number(sel.value) || 0);
+      const prev = Math.max(0, Number(state.settings.speedLimitKBps) || 0);
+      state.settings.speedLimitKBps = speed;
+      state.queue.speedLimitKBps = speed;
+      setSelectValue($("#setSpeedLimit"), String(speed), false);
+      setSelectValue($("#queueSpeed"), String(speed), false);
+      const res = await saveSetting({ speedLimitKBps: speed });
+      if (!res) {
+        state.settings.speedLimitKBps = prev;
+        state.queue.speedLimitKBps = prev;
+        renderSettingsState();
+        syncQueueBar();
+        return;
+      }
+      const opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+      toast(t("toast.speedChanged", { value: opt ? opt.textContent : String(speed) }), "info");
+    };
+    const applyParallelSelect = async (sel) => {
+      if (!sel) return;
+      const n = Math.max(1, Math.min(4, Number(sel.value) || 2));
+      const prev = Math.max(1, Math.min(4, Number(state.settings.maxParallel) || 2));
+      state.settings.maxParallel = n;
+      state.queue.maxParallel = n;
+      setSelectValue($("#setParallel"), String(n), false);
+      setSelectValue($("#queueParallel"), String(n), false);
+      const res = await saveSetting({ maxParallel: n });
+      if (!res) {
+        state.settings.maxParallel = prev;
+        state.queue.maxParallel = prev;
+        renderSettingsState();
+        syncQueueBar();
+        return;
+      }
+      toast(t("toast.parallelChanged", { n }), "info");
+    };
+    const queueSpeed = $("#queueSpeed");
+    if (queueSpeed) queueSpeed.addEventListener("change", () => { applySpeedSelect(queueSpeed); });
+    const setSpeed = $("#setSpeedLimit");
+    if (setSpeed) setSpeed.addEventListener("change", () => { applySpeedSelect(setSpeed); });
+    const queuePar = $("#queueParallel");
+    if (queuePar) queuePar.addEventListener("change", () => { applyParallelSelect(queuePar); });
+    const setPar = $("#setParallel");
+    if (setPar) setPar.addEventListener("change", () => { applyParallelSelect(setPar); });
+    const setDev = $("#setInstallDevice");
+    if (setDev) setDev.addEventListener("change", async () => {
+      const val = String(setDev.value || "");
+      const prev = String(state.settings.autoInstallDevice == null ? "" : state.settings.autoInstallDevice);
+      state.settings.autoInstallDevice = val;
+      const res = await saveSetting({ autoInstallDevice: val });
+      if (!res) {
+        state.settings.autoInstallDevice = prev;
+        renderInstallDeviceSelect();
+      }
+    });
+
+    const doctorRun = $("#doctorRunBtn");
+    if (doctorRun) doctorRun.addEventListener("click", () => { runDoctor(true).catch(() => {}); });
+    const doctorFix = $("#doctorFixBtn");
+    if (doctorFix) doctorFix.addEventListener("click", () => { fixDoctor().catch(() => {}); });
+    const doctorExport = $("#doctorExportBtn");
+    if (doctorExport) doctorExport.addEventListener("click", () => { exportDoctor().catch(() => {}); });
+
     const dlFolderBtn = $("#dlFolderOpen");
     if (dlFolderBtn) dlFolderBtn.addEventListener("click", () => { openDownloadsFolder(); });
 
@@ -3878,7 +5753,13 @@
     const setOut = $("#setLogoutBtn");
     if (setOut) setOut.addEventListener("click", () => {
       if (!state.auth.ok) return;
-      if (window.confirm(t("account.logoutConfirm"))) performLogout();
+      openConfirm({
+        title: t("account.logoutTitle"),
+        eyebrow: t("confirm.eyebrow"),
+        text: t("account.logoutConfirm"),
+        okLabel: t("settings.accountLogout"),
+        cancelLabel: t("confirm.cancel")
+      }).then((ok) => { if (ok) performLogout(); });
     });
     const tglInstall = $("#autoInstallToggle");
     if (tglInstall) tglInstall.addEventListener("click", () => {
@@ -3904,7 +5785,17 @@
       if (e.target.closest("[data-login-eye]")) {
         const pass = $("#loginPassword");
         loginPasswordEye(!(pass && pass.type === "text"));
+        const pw = $("#loginPassword");
+        if (pw) { try { pw.focus({ preventScroll: true }); } catch { } }
         return;
+      }
+      const loginWrap = e.target.closest("[data-login-focus]");
+      if (loginWrap) {
+        const input = document.getElementById(loginWrap.dataset.loginFocus || "");
+        if (input) {
+          try { input.focus({ preventScroll: true }); } catch { }
+          return;
+        }
       }
       if (e.target.closest("[data-login-back]")) {
         if (state.loginBusy) return;
@@ -3914,6 +5805,38 @@
         if (pass) { try { pass.focus({ preventScroll: true }); } catch { } }
       }
     });
+    const scaleRange = $("#setScaleRange");
+    if (scaleRange) {
+      scaleRange.addEventListener("input", () => {
+        setScale(Number(scaleRange.value), { silent: true, noSave: true });
+      });
+      scaleRange.addEventListener("change", () => {
+        setScale(Number(scaleRange.value));
+      });
+    }
+    const confirmModal = $("#confirmModal");
+    if (confirmModal) {
+      confirmModal.addEventListener("click", (e) => {
+        if (e.target.closest("[data-confirm-cancel]")) { closeConfirm(false); return; }
+        if (e.target.closest("#confirmOk")) closeConfirm(true);
+      });
+      confirmModal.addEventListener("keydown", (e) => {
+        if (e.key !== "Tab") return;
+        const focusables = Array.from(confirmModal.querySelectorAll("button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"))
+          .filter((el) => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || !confirmModal.contains(active))) {
+          e.preventDefault();
+          try { last.focus({ preventScroll: true }); } catch { }
+        } else if (!e.shiftKey && (active === last || !confirmModal.contains(active))) {
+          e.preventDefault();
+          try { first.focus({ preventScroll: true }); } catch { }
+        }
+      });
+    }
     const loginForm = $("#loginForm");
     if (loginForm) loginForm.addEventListener("submit", submitLogin);
     const loginCodeInput = $("#loginCode");
@@ -4030,7 +5953,13 @@
     const accOut = $("#accountLogout");
     if (accOut) accOut.addEventListener("click", () => {
       if (state.accountBusy) return;
-      if (window.confirm(t("account.logoutConfirm"))) performLogout();
+      openConfirm({
+        title: t("account.logoutTitle"),
+        eyebrow: t("confirm.eyebrow"),
+        text: t("account.logoutConfirm"),
+        okLabel: t("settings.accountLogout"),
+        cancelLabel: t("confirm.cancel")
+      }).then((ok) => { if (ok) performLogout(); });
     });
 
 
@@ -4047,9 +5976,40 @@
     realBooted = true;
     document.documentElement.classList.add("is-electron");
     try { api.onDownloadLine(onRealDownloadLine); } catch { }
+    try {
+      if (typeof api.onVersionsUpdated === "function") {
+        api.onVersionsUpdated((payload) => {
+          try {
+            if (!payload || !payload.appId || !payload.result) return;
+            const appId = Number(payload.appId);
+            if (!appId) return;
+            rememberVersions(appId, payload.result);
+            if (state.modalAppId !== appId) return;
+            const app = appById(appId);
+            if (app) applyVersionsResult(app, payload.result, { busy: false });
+          } catch { }
+        });
+      }
+    } catch { }
     if (api.device && typeof api.device.onLine === "function") {
       try { api.device.onLine(onRealInstallLine); } catch { }
     }
+    try {
+      if (typeof api.onNavigate === "function") {
+        api.onNavigate((name) => {
+          const v = String(name || "");
+          if (VIEWS.includes(v)) switchView(v);
+        });
+      }
+    } catch { }
+    try {
+      if (api.queue) {
+        if (typeof api.queue.onState === "function") api.queue.onState(applyQueueState);
+        if (typeof api.queue.onEvent === "function") api.queue.onEvent(onQueueEvent);
+        const snap = await api.queue.state();
+        if (snap && snap.ok !== false && Array.isArray(snap.jobs)) applyQueueState(snap);
+      }
+    } catch { }
     initCore();
     initAppUpdate();
     try {
@@ -4065,14 +6025,15 @@
     const authPromise = refreshAuth(false).catch(() => null);
     await loadLibrary(false);
     renderStats(false);
-    const stale = !state.lastCheckAt || Date.now() - state.lastCheckAt > 6 * 60 * 60 * 1000;
-    if (state.autoUpdate && navigator.onLine && stale) {
-      window.setTimeout(() => { if (state.autoUpdate) runCatalogCheck(); }, 3500);
-    }
+    authPromise.then(() => { ensureCatalogForStorefront(); });
     window.setInterval(() => {
       if (state.autoUpdate && navigator.onLine && !document.hidden) runCatalogCheck();
     }, 6 * 60 * 60 * 1000);
-    window.addEventListener("online", () => { if (REAL) refreshDevice(false); });
+    window.addEventListener("online", () => {
+      if (!REAL) return;
+      refreshDevice(false);
+      ensureCatalogForStorefront();
+    });
     window.addEventListener("focus", () => { if (REAL && !state.device) refreshDevice(false); });
     authPromise.then((auth) => {
       if (!auth || !auth.ok) {
@@ -4091,8 +6052,16 @@
     document.addEventListener("click", (e) => {
       const langBtn = e.target.closest("[data-lang]");
       if (langBtn) { setLanguage(langBtn.dataset.lang); return; }
+      const scaleStep = e.target.closest("[data-scale-step]");
+      if (scaleStep) {
+        const delta = Number(scaleStep.dataset.scaleStep) || 0;
+        if (delta) setScale(state.scale + delta);
+        return;
+      }
       const scaleBtn = e.target.closest("[data-scale]");
       if (scaleBtn) { setScale(Number(scaleBtn.dataset.scale)); return; }
+      const groupToggle = e.target.closest("[data-settings-toggle]");
+      if (groupToggle) { toggleSettingsGroup(groupToggle.dataset.settingsToggle); return; }
       const navEl = e.target.closest("[data-nav]");
       if (navEl) {
         const nav = navEl.dataset.nav;
@@ -4117,6 +6086,57 @@
       ro.observe(dock);
     }
     window.addEventListener("resize", positionWave);
+
+    let dropDepth = 0;
+    const dropOverlay = $("#dropOverlay");
+    const hasFiles = (e) => {
+      try {
+        const dt = e.dataTransfer;
+        if (!dt) return false;
+        if (dt.types && Array.from(dt.types).includes("Files")) return true;
+        return !!(dt.files && dt.files.length);
+      } catch { return false; }
+    };
+    const showDrop = (on) => {
+      if (!dropOverlay) return;
+      if (dropOverlay.hidden === !on) return;
+      dropOverlay.hidden = !on;
+      dropOverlay.setAttribute("aria-hidden", on ? "false" : "true");
+    };
+    document.addEventListener("dragenter", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dropDepth += 1;
+      showDrop(true);
+    });
+    document.addEventListener("dragover", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = "copy"; } catch { }
+      showDrop(true);
+    });
+    document.addEventListener("dragleave", () => {
+      if (dropDepth <= 0) return;
+      dropDepth = Math.max(0, dropDepth - 1);
+      if (dropDepth === 0) showDrop(false);
+    });
+    window.addEventListener("blur", () => {
+      dropDepth = 0;
+      showDrop(false);
+    });
+    document.addEventListener("drop", (e) => {
+      const dt = e.dataTransfer;
+      const files = dt && dt.files ? dt.files : null;
+      if (!files || !files.length) {
+        dropDepth = 0;
+        showDrop(false);
+        return;
+      }
+      e.preventDefault();
+      dropDepth = 0;
+      showDrop(false);
+      handleDropFiles(files).catch(() => {});
+    });
 
 
     const heroForm = $("#heroForm");
@@ -4191,6 +6211,28 @@
       e.preventDefault();
       openModal(Number(card.dataset.appId));
     });
+    const prefetchCardAt = (target) => {
+      const card = target && target.closest ? target.closest(".app-card[data-app-id]") : null;
+      if (!card) return 0;
+      return Number(card.dataset.appId) || 0;
+    };
+    stage.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
+      const id = prefetchCardAt(e.target);
+      if (id) scheduleVersionsPrefetch(id);
+    });
+    stage.addEventListener("pointerout", (e) => {
+      const card = e.target && e.target.closest ? e.target.closest(".app-card[data-app-id]") : null;
+      if (!card || card.contains(e.relatedTarget)) return;
+      if (versionsPrefetchTimer) {
+        clearTimeout(versionsPrefetchTimer);
+        versionsPrefetchTimer = 0;
+      }
+    });
+    stage.addEventListener("focusin", (e) => {
+      const id = prefetchCardAt(e.target);
+      if (id) scheduleVersionsPrefetch(id);
+    });
 
 
     const catSearch = $("#catSearch");
@@ -4257,11 +6299,80 @@
     });
 
 
-    $("#dlList").addEventListener("click", (e) => {
+    const findDlByKey = (key) => state.downloads.find((x) => x && x.key === key);
+
+    $("#dlList").addEventListener("click", async (e) => {
+      const pauseBtn = e.target.closest("[data-dl-pause]");
+      if (pauseBtn) {
+        const d = findDlByKey(Number(pauseBtn.dataset.dlPause));
+        if (!d) return;
+        if (REAL && d.jobId && api.queue) {
+          let res = null;
+          try { res = await api.queue.pause(d.jobId); } catch (err) { res = { ok: false, error: errText(err) }; }
+          if (res && res.ok) toast(t("toast.downloadPaused"), "info");
+          else if (res && res.error && res.error !== "not-active") toast(t("toast.downloadError", { error: trimText(res.error, 160) }), "error");
+        }
+        return;
+      }
+      const resumeBtn = e.target.closest("[data-dl-resume]");
+      if (resumeBtn) {
+        const d = findDlByKey(Number(resumeBtn.dataset.dlResume));
+        if (!d) return;
+        if (REAL && d.jobId && api.queue) {
+          let res = null;
+          try { res = await api.queue.resume(d.jobId); } catch (err) { res = { ok: false, error: errText(err) }; }
+          if (res && res.ok) toast(t("toast.downloadResumed"), "info");
+          else if (res && res.error && res.error !== "not-paused") toast(t("toast.downloadError", { error: trimText(res.error, 160) }), "error");
+        }
+        return;
+      }
+      const retryBtn = e.target.closest("[data-dl-retry]");
+      if (retryBtn) {
+        const d = findDlByKey(Number(retryBtn.dataset.dlRetry));
+        if (!d) return;
+        if (REAL && d.jobId && api.queue) {
+          let res = null;
+          try { res = await api.queue.retry(d.jobId); } catch (err) { res = { ok: false, error: errText(err) }; }
+          if (res && res.ok) toast(t("toast.downloadRetried"), "info");
+          else if (res && res.error && res.error !== "not-error") toast(t("toast.downloadError", { error: trimText(res.error, 160) }), "error");
+        }
+        return;
+      }
+      const revealBtn = e.target.closest("[data-dl-reveal]");
+      if (revealBtn) {
+        const d = findDlByKey(Number(revealBtn.dataset.dlReveal));
+        if (!d || !REAL) return;
+        if (d.jobId && api.queue) {
+          try { await api.queue.reveal(d.jobId); } catch { }
+        } else if (d.file && api.library && typeof api.library.reveal === "function") {
+          try { await api.library.reveal(d.file); } catch { }
+        }
+        return;
+      }
       const cancel = e.target.closest("[data-dl-cancel]");
       if (cancel) {
         const key = Number(cancel.dataset.dlCancel);
-        const idx = state.downloads.findIndex((d) => d.key === key);
+        const d = findDlByKey(key);
+        if (!d) return;
+        if (REAL && d.jobId && api.queue) {
+          let res = null;
+          try { res = await api.queue.remove(d.jobId); } catch (err) { res = { ok: false, error: errText(err) }; }
+          if (res && res.ok) {
+            state.downloads = state.downloads.filter((x) => x.key !== key);
+            toast(t("toast.downloadRemoved"), "info");
+            if (state.view === "downloads") renderDownloads();
+            syncAppActions();
+            updateDockBadge();
+            if (state.modalAppId === d.appId) updateModalButton();
+            requestAnimationFrame(positionWave);
+          } else if (res && res.error === "installing") {
+            toast(t("downloads.installing"), "warning");
+          } else if (res && res.error && res.error !== "not-found") {
+            toast(t("toast.downloadError", { error: trimText(res.error, 160) }), "error");
+          }
+          return;
+        }
+        const idx = state.downloads.findIndex((x) => x.key === key);
         if (idx >= 0) {
           const removed = state.downloads[idx];
           state.downloads.splice(idx, 1);
@@ -4279,7 +6390,7 @@
       const install = e.target.closest("[data-dl-install]");
       if (install) {
         const key = Number(install.dataset.dlInstall);
-        const d = state.downloads.find((x) => x.key === key);
+        const d = findDlByKey(key);
         if (!d || d.status !== "done" || d.installing || d.installed) return;
         if (REAL) { installDownloadEntry(d); return; }
         d.installing = true;
@@ -4294,9 +6405,22 @@
         }, 1400);
       }
     });
-    $("#dlClear").addEventListener("click", () => {
+    $("#dlClear").addEventListener("click", async () => {
+      if (REAL && api.queue && typeof api.queue.clearDone === "function") {
+        let res = null;
+        try { res = await api.queue.clearDone(); } catch (err) { res = { ok: false, error: errText(err) }; }
+        if (!res || !res.ok) {
+          if (res && res.error) toast(t("toast.downloadError", { error: trimText(res.error, 160) }), "error");
+          return;
+        }
+        let snap = null;
+        try { snap = await api.queue.state(); } catch { snap = null; }
+        if (snap && Array.isArray(snap.jobs)) applyQueueState(snap);
+        requestAnimationFrame(positionWave);
+        return;
+      }
       const before = state.downloads.length;
-      state.downloads = state.downloads.filter((d) => !(d.status === "done" && !d.installing));
+      state.downloads = state.downloads.filter((d) => !((d.status === "done" || d.status === "error") && !d.installing));
       if (state.downloads.length === before) return;
       renderDownloads();
       syncAppActions();
@@ -4345,6 +6469,39 @@
       await copyText(path);
       toast(t("toast.pathCopied"), "success");
     });
+    const sharePanel = document.querySelector(".share-panel");
+    if (sharePanel) sharePanel.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-share]");
+      if (!btn) return;
+      const kind = String(btn.dataset.share || "");
+      const sh = state.share || {};
+      let value = "";
+      if (kind === "link") value = String(sh.link || "");
+      else if (kind === "bundle") value = String(sh.bundle || "");
+      else if (kind === "version") value = sh.version ? `v${sh.version}` : "";
+      else if (kind === "size") value = String(sh.size || "");
+      else if (kind === "all") {
+        const lines = [];
+        if (sh.name) lines.push(String(sh.name));
+        if (sh.link) lines.push(`${t("share.link")}: ${sh.link}`);
+        if (sh.bundle) lines.push(`Bundle ID: ${sh.bundle}`);
+        if (sh.version) lines.push(`${t("share.version")}: v${sh.version}`);
+        if (sh.size) lines.push(`${t("share.size")}: ${sh.size}`);
+        value = lines.join("\n");
+      }
+      if (!value) return;
+      const ok = await copyText(value);
+      if (!ok) {
+        toast(t("toast.copyError"), "error");
+        return;
+      }
+      toast(t(kind === "link" ? "toast.linkCopied" : "toast.copied"), "success");
+    });
+    const copyRelease = $("#copyReleaseBtn");
+    if (copyRelease) copyRelease.addEventListener("click", async () => {
+      const ok = await copyText("https://github.com/xolirx/xolirx-ipa/releases/latest");
+      toast(t(ok ? "toast.linkCopied" : "toast.copyError"), ok ? "success" : "error");
+    });
 
 
     $("#autoToggle").addEventListener("click", () => {
@@ -4379,12 +6536,17 @@
     });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
+      if (activeUiSelect) { e.preventDefault(); closeUiSelects(); return; }
+      const confirmModalEl = $("#confirmModal");
+      if (confirmModalEl && !confirmModalEl.hidden) { closeConfirm(false); return; }
       const restoreModalEl = $("#restoreModal");
       if (restoreModalEl && !restoreModalEl.hidden) { closeRestoreModal(); return; }
       const loginModalEl = $("#loginModal");
       if (REAL && loginModalEl && !loginModalEl.hidden) { closeLoginModal(); return; }
       const accountModalEl = $("#accountModal");
       if (REAL && accountModalEl && !accountModalEl.hidden) { closeAccountModal(); return; }
+      const deviceModalEl = $("#deviceModal");
+      if (REAL && deviceModalEl && !deviceModalEl.hidden) { closeDeviceModal(); return; }
       const modal = $("#modal");
       if (modal && !modal.hidden) closeModal();
     });
@@ -4411,9 +6573,11 @@
       document.addEventListener(type, blockWhileLocked, { capture: true, passive: false });
     });
     applyInitialScale();
+    initUiSelects();
     applyI18n();
     updateRestoreStatic();
     renderSettingsState();
+    applySettingsGroups();
     setStatusBusy(false);
     updateDockBadge();
     initEvents();
@@ -4439,6 +6603,7 @@
   window.__xolirxPreview = {
     state, switchView, setLanguage, setScale, openModal, closeModal, runCatalogCheck,
     startDownload, renderCatalog, renderDownloads, toast, t,
+    openConfirm, closeConfirm, toggleSettingsGroup, applySettingsGroups, refreshUiSelects, renderScaleUi,
     restoreQuery, restoreResolve, openBrandModal, openAllBrands, closeRestoreModal,
     renderMasked, chooseMaskedMode, maskedScopeFromQuery, computeMaskedResults, maskedScopeCount,
     startMaskedAnalysis, submitMaskedQuery, maskedBack, resetMasked, maskedSwitchMode, showMoreMasked
