@@ -16,6 +16,8 @@
   <a href="https://github.com/xolirx/xolirx-ipa/releases"><img src="https://img.shields.io/github/downloads/xolirx/xolirx-ipa/total?style=flat-square&label=downloads&color=25dbf4&v=2" alt="Downloads"></a>
 </p>
 
+**Сайт проекта:** [xolirx.github.io/xolirx-ipa](https://xolirx.github.io/xolirx-ipa/)
+
 ---
 
 ## Скачать
