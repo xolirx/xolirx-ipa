@@ -425,12 +425,15 @@ function registerIpc() {
     if (guardRestart()) return RESTART_BLOCK;
     const info = await ipatool.authInfo();
     const res = await ipatool.listPurchases(all);
+    const authExpired = !!res.authInvalid || res.errorKind === "auth";
     const country = info.storefront || "us";
     let meta = new Map();
-    try {
-      meta = await appstore.lookup(res.apps.map((a) => a.id), country);
-    } catch {
+    if (!authExpired) {
+      try {
+        meta = await appstore.lookup(res.apps.map((a) => a.id), country);
+      } catch {
 
+      }
     }
     const apps = res.apps.map((a) => {
       const m = meta.get(a.id) || {};
@@ -444,7 +447,16 @@ function registerIpc() {
         delisted: a.kind === "iOS App" && !m.name
       };
     });
-    return { ok: res.ok, apps, count: apps.length, storefront: country, error: res.error, loggedIn: info.ok };
+    return {
+      ok: res.ok,
+      apps,
+      count: apps.length,
+      storefront: country,
+      error: res.ok ? "" : (res.error || ""),
+      errorKind: res.ok ? "" : (res.errorKind || "other"),
+      authExpired,
+      loggedIn: authExpired ? false : info.ok
+    };
   });
 
   ipcMain.handle("versions:list", async (_e, { appId, bundle, prefetch } = {}) => {
@@ -495,13 +507,18 @@ function registerIpc() {
 
     }
     logger.log("download", `finish ok=${res.ok} code=${res.code} file=${actual} size=${size}`);
-    return {
+    const authInvalid = !!res.authInvalid;
+    const out = {
       ...res,
       ok: !!res.ok && fs.existsSync(actual),
       file: fs.existsSync(actual) ? actual : "",
       size,
-      error: res.ok ? (fs.existsSync(actual) ? "" : "IPA не создан. Проверьте, что приложение есть в покупках.") : (res.error || res.text || "Ошибка ipatool")
+      error: res.ok
+        ? (fs.existsSync(actual) ? "" : "IPA не создан. Проверьте, что приложение есть в покупках.")
+        : (authInvalid ? "Сессия Apple ID истекла — войдите снова." : (res.error || res.text || "Ошибка ipatool"))
     };
+    if (authInvalid) out.needsAuth = true;
+    return out;
   });
 
   ipcMain.handle("ipa:cancel", (_e, { jobId }) => {

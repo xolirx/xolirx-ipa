@@ -744,6 +744,33 @@ code{font-family:var(--mono)}
 .empty .btn{margin-top:8px}
 
 
+.pur-alert{
+  display:flex;align-items:center;gap:14px;
+  padding:18px 20px;
+  border-bottom:1px solid var(--line);
+  background:rgba(243,199,123,.06);
+  animation:viewIn .35s var(--ease) both;
+}
+.pur-alert.is-err{background:rgba(255,143,143,.06)}
+.pur-alert-ico{
+  width:38px;height:38px;flex:0 0 auto;
+  display:grid;place-items:center;
+  border-radius:11px;
+  background:rgba(243,199,123,.12);
+  color:#f3c77b;
+}
+.pur-alert.is-err .pur-alert-ico{background:rgba(255,143,143,.12);color:var(--danger)}
+.pur-alert-ico svg{width:18px;height:18px}
+.pur-alert-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pur-alert-main strong{font-size:14.5px;font-weight:600;letter-spacing:-.01em;color:var(--fg)}
+.pur-alert-main span{font-size:13px;color:var(--fg-muted);line-height:1.45}
+.pur-alert-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+@media (max-width:720px){
+  .pur-alert{flex-wrap:wrap}
+  .pur-alert-actions{width:100%;justify-content:flex-end}
+}
+
+
 .list-card{
   border-radius:18px;
   border:1px solid var(--line);

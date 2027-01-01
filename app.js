@@ -394,6 +394,166 @@
     });
   });
 
+  const RESTORE_FALLBACK_STYLES = [
+    ["#2f8f9d", "#0d3339", "#ffffff"],
+    ["#c27a2c", "#5a3410", "#ffffff"],
+    ["#4f7bd9", "#1c2f66", "#ffffff"],
+    ["#8b5fc7", "#35205a", "#ffffff"],
+    ["#3d9a62", "#16462b", "#ffffff"],
+    ["#c25555", "#5c1a1a", "#ffffff"]
+  ];
+
+  function restoreLabelKey(value) {
+    return String(value || "").trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
+  }
+
+  function restoreMonoFor(name) {
+    const words = String(name || "").replace(/[«»"']/g, "").split(/[\s\-–—/]+/).filter(Boolean);
+    if (!words.length) return "?";
+    if (words.length === 1) return words[0].charAt(0).toUpperCase();
+    return words.slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join("");
+  }
+
+  function restoreGroupForBrand(brand) {
+    const key = restoreLabelKey(brand);
+    if (!key) return null;
+    return RESTORE_GROUPS.find((g) => {
+      if (restoreLabelKey(g.brand) === key || restoreLabelKey(g.title) === key) return true;
+      return (g.aliases || []).some((alias) => restoreLabelKey(alias) === key);
+    }) || null;
+  }
+
+  function createRestoreGroup(brand) {
+    const name = String(brand || "").trim();
+    if (!name) return null;
+    const key = restoreLabelKey(name);
+    const base = RESTORE_GROUPS
+      .filter((g) => {
+        const gb = restoreLabelKey(g.brand);
+        const gt = restoreLabelKey(g.title);
+        return (gb && key.startsWith(gb)) || (gt && key.startsWith(gt));
+      })
+      .sort((a, b) => String(b.brand || "").length - String(a.brand || "").length)[0] || null;
+    const bank = base ? !!base.bank : /банк|bank|инвест|брокер|страх|финанс|кредит|капитал/i.test(name);
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+    const pal = RESTORE_FALLBACK_STYLES[hash % RESTORE_FALLBACK_STYLES.length];
+    const g = {
+      brand: name,
+      title: name,
+      aliases: [],
+      genre: base && base.genre ? base.genre : (bank ? "Финансы" : "Приложения"),
+      bank,
+      desc: base ? (base.desc || "") : "",
+      bundle: "",
+      mono: restoreMonoFor(name),
+      c1: base && /^#[0-9a-f]{3,8}$/i.test(base.c1 || "") ? base.c1 : pal[0],
+      c2: base && /^#[0-9a-f]{3,8}$/i.test(base.c2 || "") ? base.c2 : pal[1],
+      ink: base && /^#[0-9a-f]{3,8}$/i.test(base.ink || "") ? base.ink : pal[2],
+      original: null,
+      masks: []
+    };
+    g.icon = restoreBrandIcon(g);
+    RESTORE_GROUPS.push(g);
+    return g;
+  }
+
+  function recalcRestoreStats() {
+    let masks = 0;
+    let banks = 0;
+    let originals = 0;
+    RESTORE_GROUPS.forEach((g) => {
+      masks += (g.masks || []).length;
+      if (g.bank) banks += 1;
+      if (g.original && g.original.id) originals += 1;
+    });
+    RESTORE_STATS.brands = RESTORE_GROUPS.length;
+    RESTORE_STATS.masks = masks;
+    RESTORE_STATS.banks = banks;
+    RESTORE_STATS.services = RESTORE_GROUPS.length - banks;
+    RESTORE_STATS.originals = originals;
+  }
+
+  function parseRestoreMaskLabel(raw) {
+    const s = String(raw || "").trim();
+    const m = s.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+    if (!m) return null;
+    const brand = m[1].trim();
+    const store = m[2].trim();
+    if (!brand || !store || /^(оригинал|original)$/i.test(store)) return null;
+    return { brand, store };
+  }
+
+  function refreshRestoreUi() {
+    updateRestoreStatic();
+    refreshOpenBrandModal();
+    refreshMaskedView();
+    if (state.view === "masked" && state.masked.step < 3) {
+      const active = document.activeElement;
+      if (!active || active.id !== "maskQuery") renderMasked(false);
+    }
+  }
+
+  function applyRestoreMasks(list, silent) {
+    if (!Array.isArray(list) || !list.length) return 0;
+    const owned = new Set();
+    PURCHASES.forEach((p) => { if (p && p.app) owned.add(Number(p.app.id)); });
+    let added = 0;
+    let touched = false;
+    list.forEach((item) => {
+      try {
+        if (!item) return;
+        const id = Number(item.id);
+        const brand = String(item.brand || "").trim();
+        const store = String(item.store || "").trim();
+        if (!id || !brand || !store) return;
+        const existing = RESTORE_BY_ID.get(id);
+        if (existing) {
+          if (existing.masked) {
+            const ver = String(item.ver || "").trim();
+            if (ver && existing.ver !== ver) { existing.ver = ver; touched = true; }
+            const size = Number(item.size) || 0;
+            if (size > 0 && Number(existing.size) !== size) { existing.size = size; touched = true; }
+            const rating = Number(item.rating) || 0;
+            if (rating > 0 && Number(existing.rating) !== rating) { existing.rating = rating; touched = true; }
+            const votes = Number(item.votes) || 0;
+            if (votes > 0 && Number(existing.votes) !== votes) { existing.votes = votes; touched = true; }
+          }
+          return;
+        }
+        let g = restoreGroupForBrand(brand);
+        if (!g) {
+          g = createRestoreGroup(brand);
+          if (g) touched = true;
+        }
+        if (!g) return;
+        if (g.original && Number(g.original.id) === id) return;
+        g.masks = Array.isArray(g.masks) ? g.masks : [];
+        if (g.masks.some((m) => Number(m.id) === id)) return;
+        const mask = {
+          id,
+          store,
+          ver: String(item.ver || ""),
+          size: Number(item.size) || 0,
+          rating: Number(item.rating) || 0,
+          votes: Number(item.votes) || 0,
+          primary: !g.masks.length && !g.original
+        };
+        g.masks.push(mask);
+        const app = maskApp(g, mask);
+        app.owned = owned.has(id);
+        RESTORE_BY_ID.set(id, app);
+        added += 1;
+        touched = true;
+      } catch { }
+    });
+    if (touched) {
+      recalcRestoreStats();
+      if (!silent) refreshRestoreUi();
+    }
+    return added;
+  }
+
   function applyOwnership(ownedSet) {
     const set = ownedSet instanceof Set ? ownedSet : new Set(Array.isArray(ownedSet) ? ownedSet : []);
     const seen = new Set();
@@ -585,6 +745,8 @@
     refreshing: false,
     checkPromise: null,
     purchasesBusy: false,
+    purchasesErrorKind: "",
+    purchasesError: "",
     modalAppId: null,
     lastFocus: null,
     dlSeq: 0,
@@ -1539,26 +1701,67 @@
 
   function renderPurchasesBusy() {
     const btn = $("#purRefresh");
-    if (!btn) return;
-    btn.classList.toggle("is-busy", !!state.purchasesBusy);
-    btn.disabled = !!state.purchasesBusy;
-    const span = btn.querySelector("span");
-    if (span) span.textContent = state.purchasesBusy ? t("purchases.refreshBusy") : t("purchases.refresh");
+    if (btn) {
+      btn.classList.toggle("is-busy", !!state.purchasesBusy);
+      btn.disabled = !!state.purchasesBusy;
+      const span = btn.querySelector("span");
+      if (span) span.textContent = state.purchasesBusy ? t("purchases.refreshBusy") : t("purchases.refresh");
+    }
+    const retry = $("#purAlertRetry");
+    if (retry) retry.disabled = !!state.purchasesBusy;
   }
 
   function renderPurchases() {
     const list = $("#purList");
     const empty = $("#purEmpty");
     if (!list || !empty) return;
+    const alertEl = $("#purAlert");
+    const headEl = $("#purHead");
     const items = filteredPurchases();
+    const authMissing = REAL && state.authLoaded && !(state.auth && state.auth.ok);
+    const errKind = String(state.purchasesErrorKind || "");
     const meta = $("#purMeta");
-    if (meta) meta.textContent = t("purchases.found", { shown: items.length, total: PURCHASES.length });
+    if (meta) meta.textContent = authMissing ? "" : t("purchases.found", { shown: items.length, total: PURCHASES.length });
     $$("#purFilter button").forEach((b) => b.classList.toggle("active", b.dataset.filter === state.purchases.filter));
 
-    if (!items.length) {
+    let alertMode = "";
+    if (authMissing) alertMode = "auth";
+    else if (errKind && errKind !== "auth") alertMode = errKind === "timeout" ? "timeout" : "error";
+    if (alertEl) {
+      alertEl.hidden = !alertMode;
+      alertEl.classList.toggle("is-err", alertMode === "timeout" || alertMode === "error");
+      const title = $("#purAlertTitle");
+      const sub = $("#purAlertSub");
+      const retryBtn = $("#purAlertRetry");
+      const loginBtn = $("#purAlertLogin");
+      if (alertMode === "auth") {
+        const expired = errKind === "auth";
+        if (title) title.textContent = t(expired ? "purchases.authExpiredTitle" : "purchases.authNeededTitle");
+        if (sub) sub.textContent = t(expired ? "purchases.authExpiredSub" : "purchases.authNeededSub");
+        if (retryBtn) retryBtn.hidden = true;
+        if (loginBtn) {
+          loginBtn.hidden = false;
+          loginBtn.textContent = t("purchases.login");
+        }
+      } else if (alertMode) {
+        const timeout = alertMode === "timeout";
+        if (title) title.textContent = t(timeout ? "purchases.timeoutTitle" : "purchases.errorTitle");
+        const raw = timeout ? "" : String(state.purchasesError || "").replace(/\s+/g, " ").trim();
+        const detail = raw ? trimText(raw, 150) : "";
+        if (sub) sub.textContent = detail ? detail : t(timeout ? "purchases.timeoutSub" : "purchases.errorSub");
+        if (retryBtn) {
+          retryBtn.hidden = false;
+          retryBtn.textContent = t("purchases.retry");
+        }
+        if (loginBtn) loginBtn.hidden = true;
+      }
+    }
+    const showRows = items.length > 0 && alertMode !== "auth";
+    if (headEl) headEl.hidden = !!alertMode && !showRows;
+    if (!showRows) {
       list.innerHTML = "";
       list.hidden = true;
-      empty.hidden = false;
+      empty.hidden = !!alertMode || !!state.purchasesBusy;
     } else {
       list.hidden = false;
       empty.hidden = true;
@@ -2182,22 +2385,35 @@
       catalogCacheMeta = { storefront: String(raw.storefront || "").toLowerCase(), at: Number(raw.at) || 0 };
       APPS.splice(0, APPS.length, ...apps);
       if (catalogCacheMeta.at) state.lastCheckAt = Math.max(Number(state.lastCheckAt) || 0, catalogCacheMeta.at);
+      if (Array.isArray(raw.restore) && raw.restore.length) applyRestoreMasks(raw.restore, true);
       return true;
     } catch {
       return false;
     }
   }
 
-  function writeCatalogCache(apps, storefront) {
+  function writeCatalogCache(apps, storefront, restoreMasks) {
     try {
       const compact = (apps || []).map((a) => ({
         id: a.id, name: a.name, dev: a.dev, genre: a.genre, ver: a.ver, min: a.min,
         size: a.size, rating: a.rating, votes: a.votes, free: a.free !== false,
         icon: a.icon, bundle: a.bundle, desc: a.desc, storeUrl: a.storeUrl || ""
       }));
-      localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({
+      const payload = {
         version: 1, storefront: String(storefront || "").toLowerCase(), at: Date.now(), apps: compact
-      }));
+      };
+      if (Array.isArray(restoreMasks)) {
+        payload.restore = restoreMasks.map((m) => ({
+          id: Number(m && m.id) || 0,
+          brand: String((m && m.brand) || "").trim(),
+          store: String((m && m.store) || "").trim(),
+          ver: String((m && m.ver) || ""),
+          size: Number(m && m.size) || 0,
+          rating: Number(m && m.rating) || 0,
+          votes: Number(m && m.votes) || 0
+        })).filter((m) => m.id && m.brand && m.store);
+      }
+      localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(payload));
       return true;
     } catch {
       return false;
@@ -2242,6 +2458,14 @@
     if (!entries.length) {
       return { ok: false, error: errorOf(results[0]) || errorOf(results[1]) || "network error", apps: [] };
     }
+    const restoreMasks = [];
+    const restoreSeen = new Set();
+    entries.forEach((e) => {
+      const hit = parseRestoreMaskLabel(e.name);
+      if (!hit || restoreSeen.has(e.id)) return;
+      restoreSeen.add(e.id);
+      restoreMasks.push({ id: e.id, brand: hit.brand, store: hit.store });
+    });
     let res = null;
     try {
       res = await api.lookup(entries.map((e) => e.id), storefront);
@@ -2256,6 +2480,17 @@
       const id = Number(m && m.id);
       if (id) byId.set(id, m);
     });
+    const restored = restoreMasks.map((m) => {
+      const meta = byId.get(m.id);
+      if (!meta) return m;
+      return {
+        ...m,
+        ver: String(meta.ver || ""),
+        size: Number(meta.size) || 0,
+        rating: Number(meta.rating) || 0,
+        votes: Number(meta.votes) || 0
+      };
+    });
     const apps = [];
     entries.forEach((e) => {
       const meta = byId.get(e.id);
@@ -2264,7 +2499,7 @@
       if (app) apps.push(app);
     });
     if (!apps.length) return { ok: false, error: "empty catalog", apps: [] };
-    return { ok: true, apps, total: entries.length, storefront };
+    return { ok: true, apps, total: entries.length, storefront, restoreMasks: restored };
   }
 
   function ensureCatalogForStorefront() {
@@ -2308,8 +2543,10 @@
               retry = true;
             } else {
               const at = Date.now();
+              applyRestoreMasks(res.restoreMasks, true);
               applyCatalogApps(res.apps, storefront, at);
-              writeCatalogCache(res.apps, storefront);
+              writeCatalogCache(res.apps, storefront, res.restoreMasks);
+              refreshRestoreUi();
               state.lastCheckAt = at;
               saveCatalogState();
               ok = true;
@@ -3975,6 +4212,28 @@
     updateAccountUi();
   }
 
+  function expireSession(prompt) {
+    const prevEmail = (state.auth && state.auth.email) || "";
+    state.auth = { ok: false, email: "", name: "", storefront: "" };
+    state.authLoaded = true;
+    state.purchasesErrorKind = "auth";
+    state.purchasesError = "";
+    PURCHASES.length = 0;
+    clearOwnership();
+    refreshAuthUi();
+    refreshOwnershipUi();
+    renderPurchases();
+    if (prevEmail) {
+      const emailEl = $("#loginEmail");
+      if (emailEl && !emailEl.value) emailEl.value = prevEmail;
+    }
+    if (prompt) {
+      toast(t("login.sessionExpired"), "warning");
+      openLoginModal();
+    }
+    return state.auth;
+  }
+
   async function refreshAuth(showToast) {
     if (!REAL) return state.auth;
     if (state.restartLocked) return state.auth;
@@ -3988,18 +4247,24 @@
       storefront: ok && info.storefront ? String(info.storefront) : "us"
     };
     state.authLoaded = true;
+    if (!ok) {
+      state.purchasesErrorKind = "";
+      state.purchasesError = "";
+    }
     refreshAuthUi();
     ensureCatalogForStorefront();
-    if (showToast) toast(ok ? t("toast.sessionOk") : t("toast.sessionOff"), ok ? "success" : "warning");
     if (ok) {
-      await loadPurchases(false);
+      const res = await loadPurchases(false);
+      const nowOk = !!(state.auth && state.auth.ok);
+      if (showToast) {
+        if (nowOk) toast(t("toast.sessionOk"), "success");
+        else if (!(res && (res.authExpired || res.loggedIn === false))) toast(t("toast.sessionOff"), "warning");
+      }
     } else {
       PURCHASES.length = 0;
       clearOwnership();
-      renderPurchases();
-      refreshMaskedView();
-      renderStats(false);
-      syncAppActions();
+      refreshOwnershipUi();
+      if (showToast) toast(t("toast.sessionOff"), "warning");
     }
     return state.auth;
   }
@@ -4127,8 +4392,12 @@
       setLoginStep(false);
       closeLoginModal();
       const info = await refreshAuth(false);
-      const who = (info && (info.email || info.name)) || email;
-      toast(t("login.welcome", { email: who }), "success");
+      if (info && info.ok) {
+        const who = info.email || info.name || email;
+        toast(t("login.welcome", { email: who }), "success");
+      } else if (state.purchasesErrorKind !== "auth") {
+        toast(t("toast.sessionOff"), "warning");
+      }
       return;
     }
     if (res && res.needCode && !code) {
@@ -4157,6 +4426,8 @@
     }
     state.auth = { ok: false, email: "", name: "", storefront: "" };
     state.authLoaded = true;
+    state.purchasesErrorKind = "";
+    state.purchasesError = "";
     PURCHASES.length = 0;
     clearOwnership();
     closeAccountModal(true);
@@ -4234,7 +4505,7 @@
     if (info && info.ok) {
       toast(t("account.sessionActive", { who: info.email || info.name || "Apple ID" }), "success");
     } else {
-      toast(t("toast.sessionOff"), "warning");
+      if (state.purchasesErrorKind !== "auth") toast(t("toast.sessionOff"), "warning");
       closeAccountModal(true);
     }
   }
@@ -4459,6 +4730,7 @@
     if (state.restartLocked) return null;
     if (state.purchasesBusy) return null;
     if (!state.auth.ok && state.authLoaded) {
+      renderPurchases();
       if (showToast) {
         toast(t("toast.purchasesAuth"), "warning");
         openLoginModal();
@@ -4471,27 +4743,49 @@
     try {
       res = await api.purchases(true);
     } catch (e) {
-      res = { ok: false, error: errText(e), apps: [] };
+      res = { ok: false, error: errText(e), apps: [], errorKind: "other" };
     }
     state.purchasesBusy = false;
     renderPurchasesBusy();
     if (!res || !res.ok) {
-      const needsAuth = !!(res && res.loggedIn === false);
+      const failed = res || { ok: false, apps: [], errorKind: "other" };
+      const needsAuth = failed.loggedIn === false || !!failed.authExpired;
       if (needsAuth) {
-        if (state.auth.ok) {
-          state.auth = { ok: false, email: "", name: "", storefront: "" };
-          refreshAuthUi();
+        const expired = !!failed.authExpired || !!(state.auth && state.auth.ok);
+        if (expired) {
+          expireSession(true);
+        } else {
+          state.purchasesErrorKind = "";
+          state.purchasesError = "";
+          PURCHASES.length = 0;
+          clearOwnership();
+          refreshOwnershipUi();
+          renderPurchases();
+          if (showToast) {
+            toast(t("toast.purchasesAuth"), "warning");
+            openLoginModal();
+          }
         }
-        PURCHASES.length = 0;
-        clearOwnership();
-        refreshOwnershipUi();
-        if (showToast) toast(t("toast.purchasesAuth"), "warning");
-      } else if (showToast) {
-        const detail = res && res.error !== undefined && res.error !== "" ? res.error : (res && res.text) || "";
-        toast(detail !== "" ? t("toast.purchasesError", { error: trimText(detail, 160) }) : t("toast.purchasesErrorEmpty"), "error");
+        return failed;
       }
-      return res;
+      if (!(state.auth && state.auth.ok)) return failed;
+      const timeout = failed.errorKind === "timeout";
+      state.purchasesErrorKind = timeout ? "timeout" : "other";
+      state.purchasesError = timeout ? "" : String(failed.error || failed.text || "");
+      renderPurchases();
+      if (showToast) {
+        if (timeout) {
+          toast(t("toast.purchasesTimeout"), "error");
+        } else {
+          const detail = state.purchasesError;
+          toast(detail !== "" ? t("toast.purchasesError", { error: trimText(detail, 160) }) : t("toast.purchasesErrorEmpty"), "error");
+        }
+      }
+      return failed;
     }
+    if (!(state.auth && state.auth.ok)) return res;
+    state.purchasesErrorKind = "";
+    state.purchasesError = "";
     const list = [];
     const ownedIds = new Set();
     (res.apps || []).forEach((raw) => {
@@ -5020,11 +5314,7 @@
     updateDockBadge();
     if (state.modalAppId === app.id) updateModalButton();
     if (res && res.needsAuth) {
-      state.auth = { ok: false, email: "", name: "", storefront: "" };
-      state.authLoaded = true;
-      refreshAuthUi();
-      toast(t("login.sessionExpired"), "warning");
-      openLoginModal();
+      expireSession(true);
     } else {
       const detail = (res && (res.error || res.text)) || "";
       toast(detail ? t("toast.downloadError", { error: trimText(detail, 200) }) : t("toast.downloadFailedGeneric"), "error");
@@ -5570,11 +5860,7 @@
     } else if (ev.type === "error") {
       if (!ev.final) return;
       if (job && job.needsAuth) {
-        state.auth = { ok: false, email: "", name: "", storefront: "" };
-        state.authLoaded = true;
-        refreshAuthUi();
-        toast(t("login.sessionExpired"), "warning");
-        openLoginModal();
+        expireSession(true);
       } else {
         const detail = (job && (job.error || job.text)) || "—";
         toast(t("toast.downloadError", { error: trimText(detail, 200) }), "error");
@@ -5939,17 +6225,7 @@
       if (e.target.closest("[data-account-close]")) closeAccountModal();
     });
     const accCheck = $("#accountCheck");
-    if (accCheck) accCheck.addEventListener("click", async () => {
-      if (state.accountBusy) return;
-      state.accountBusy = true;
-      updateAccountUi();
-      let info = null;
-      try { info = await refreshAuth(false); } catch { info = null; }
-      state.accountBusy = false;
-      updateAccountUi();
-      if (info && info.ok) toast(t("account.sessionActive", { who: info.email || info.name || "Apple ID" }), "success");
-      else { toast(t("toast.sessionOff"), "warning"); closeAccountModal(true); }
-    });
+    if (accCheck) accCheck.addEventListener("click", () => { checkAccountSession(); });
     const accOut = $("#accountLogout");
     if (accOut) accOut.addEventListener("click", () => {
       if (state.accountBusy) return;
@@ -6037,7 +6313,9 @@
     window.addEventListener("focus", () => { if (REAL && !state.device) refreshDevice(false); });
     authPromise.then((auth) => {
       if (!auth || !auth.ok) {
-        window.setTimeout(() => { if (!state.auth.ok) toast(t("toast.loginNeeded"), "warning"); }, 900);
+        window.setTimeout(() => {
+          if (!state.auth.ok && state.purchasesErrorKind !== "auth") toast(t("toast.loginNeeded"), "warning");
+        }, 900);
       }
     });
   }
@@ -6286,6 +6564,10 @@
       if (!b) return;
       handleCardAction(Number(b.dataset.purAction));
     });
+    const purAlertRetry = $("#purAlertRetry");
+    if (purAlertRetry) purAlertRetry.addEventListener("click", () => { if (REAL) loadPurchases(true); });
+    const purAlertLogin = $("#purAlertLogin");
+    if (purAlertLogin) purAlertLogin.addEventListener("click", () => { openLoginModal(); });
     $("#purRefresh").addEventListener("click", () => {
       if (REAL) { loadPurchases(true); return; }
       if (state.purchasesBusy) return;

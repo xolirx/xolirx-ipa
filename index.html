@@ -250,7 +250,18 @@
       </div>
 
       <div class="list-card">
-        <div class="list-head list-head--pur">
+        <div class="pur-alert" id="purAlert" hidden>
+          <span class="pur-alert-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span>
+          <div class="pur-alert-main">
+            <strong id="purAlertTitle"></strong>
+            <span id="purAlertSub"></span>
+          </div>
+          <div class="pur-alert-actions">
+            <button class="btn btn-ghost btn-sm" id="purAlertRetry" type="button" hidden></button>
+            <button class="btn btn-primary btn-sm" id="purAlertLogin" type="button" hidden></button>
+          </div>
+        </div>
+        <div class="list-head list-head--pur" id="purHead">
           <span data-i18n="purchases.colApp">Приложение</span>
           <span data-i18n="purchases.colVersion">Версия</span>
           <span data-i18n="purchases.colStatus">Статус</span>

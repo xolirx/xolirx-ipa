@@ -345,6 +345,12 @@ async function runJob(job) {
     res = { ok: false, error: String(e && e.message ? e.message : e) };
   }
 
+  if (res && res.authInvalid) {
+    res.needsAuth = true;
+    res.error = "Сессия Apple ID истекла — войдите снова.";
+    res.text = "";
+  }
+
   job.jobId = "";
   activeCount = Math.max(0, activeCount - 1);
 
@@ -406,7 +412,7 @@ async function runJob(job) {
   }
 
   const detail = res && res.needsAuth
-    ? "Сначала войдите в Apple ID"
+    ? (res.error || "Сначала войдите в Apple ID")
     : (res && res.ok ? "IPA не создан. Проверьте, что приложение есть в покупках." : (res && (res.error || res.text || "Ошибка ipatool")) || "Ошибка ipatool");
   logger.log("queue", `fail ${job.name} attempt=${job.attempts} error=${trimText(detail, 200)}`);
 

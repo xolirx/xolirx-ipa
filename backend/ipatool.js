@@ -6,6 +6,9 @@ const { run, track, killTree, clean } = require("./proc");
 const log = require("./logger");
 
 const alive = new Map();
+let sessionInvalid = false;
+let revokeInflight = null;
+const AUTH_FAILURE_RE = /not logged in|session expired|session (?:is )?invalid|invalid session|log in again|re-?login|sign in again|re-?authenticate|two-factor|2fa|auth code|verification code|authentication (?:failed|required)|failed to authenticate|unauthorized|unauthenticated|not authorized|login required|invalid credentials|incorrect password|wrong password|bad credentials|password[^\r\n]{0,40}(?:invalid|incorrect|changed|expired)|(?:invalid|incorrect)[^\r\n]{0,20}password|account file (?:is )?(?:corrupted|empty|too short)|failed to decrypt|wrong device or passphrase|not protected|run '?auth login'?|auth login -e|(?:\bHTTP\b|\bstatus\b|\bcode\b)[^\r\n]{0,16}\b(401|403)\b/i;
 const VERSIONS_TTL = 6 * 60 * 60 * 1000;
 const VERSIONS_MAX_ACTIVE = 2;
 const VERSIONS_CACHE_MAX = 200;
@@ -212,15 +215,31 @@ function redactArgs(args) {
 async function call(args, options = {}) {
   const exe = ipatool();
   if (!exists(exe)) {
-    return { ok: false, code: -1, stdout: "", stderr: "ipatool не найден: " + exe, missing: true };
+    const msg = "ipatool не найден: " + exe;
+    return { ok: false, code: -1, stdout: "", stderr: msg, text: msg, missing: true };
   }
   const res = await run(exe, args, { timeout: options.timeout || 180000 });
   const text = clean(res.stdout + "\n" + res.stderr);
   log.log("ipatool", redactArgs(args).join(" ") + " → code " + res.code);
-  return { ok: res.code === 0, code: res.code, stdout: res.stdout, stderr: res.stderr, text };
+  return { ok: res.code === 0, code: res.code, stdout: res.stdout, stderr: res.stderr, text, timeout: !!res.timeout };
+}
+
+function authErrorText(text) {
+  return AUTH_FAILURE_RE.test(String(text || ""));
+}
+
+async function invalidateSession() {
+  sessionInvalid = true;
+  if (!revokeInflight) {
+    revokeInflight = call(["auth", "revoke"], { timeout: 30000 }).catch(() => null).finally(() => { revokeInflight = null; });
+  }
+  try { await revokeInflight; } catch { }
 }
 
 async function authInfo() {
+  if (sessionInvalid) {
+    return { ok: false, email: "", name: "", storefront: "", text: "session expired", error: "session expired" };
+  }
   const res = await call(["auth", "info"], { timeout: 60000 });
   const data = kv(res.text);
   const success = /success=true/i.test(res.text) || String(data.success || "").toLowerCase() === "true";
@@ -238,12 +257,14 @@ async function login(email, password, authCode) {
   const args = ["auth", "login", "-e", String(email || "").trim(), "-p", String(password || "")];
   if (authCode) args.push("-a", String(authCode).trim());
   const res = await call(args, { timeout: 120000 });
+  if (res.ok) sessionInvalid = false;
   const needCode = /2fa|two.factor|verification code|auth code|code.*required|код/i.test(res.text) && !res.ok;
   return { ok: res.ok, needCode, text: res.text, error: res.ok ? "" : res.text };
 }
 
 async function revoke() {
   const res = await call(["auth", "revoke"], { timeout: 60000 });
+  if (res.ok) sessionInvalid = false;
   return { ok: res.ok, text: res.text };
 }
 
@@ -268,24 +289,48 @@ async function purchase(appId, bundle) {
   return { ok: res.ok, text: res.text, error: res.ok ? "" : res.text };
 }
 
-async function listPurchases(all = false) {
+async function listPurchasesOnce(all, timeout) {
   const year = new Date().getFullYear();
   const args = ["list-purchases", "--format", "json"];
   args.push(all ? "--all" : "--range", ...(all ? [] : [String(year) + "-all"]));
-  const res = await call(args, { timeout: all ? 300000 : 90000 });
+  const res = await call(args, { timeout });
   const data = parseJson(res.stdout) || parseJson(res.text);
-  let apps = (data && Array.isArray(data.apps) ? data.apps : []).map((a) => ({
+  const apps = (data && Array.isArray(data.apps) ? data.apps : []).map((a) => ({
     id: Number(a.id),
     name: a.name || "",
     kind: a.kind || "",
     price: a.price || "",
     date: a.purchaseDate || ""
   })).filter((a) => a.id);
-  if (!apps.length && !all) {
-    const full = await listPurchases(true);
-    return full;
+  const raw = [res.text, res.stderr, res.stdout].filter(Boolean).join("\n");
+  const authInvalid = !res.ok && authErrorText(raw);
+  if (authInvalid) await invalidateSession();
+  const parsedOk = !!(data && Array.isArray(data.apps));
+  const badShape = res.ok && !parsedOk;
+  const ok = (res.ok && parsedOk) || apps.length > 0;
+  const errorKind = ok ? "" : (authInvalid ? "auth" : (res.timeout ? "timeout" : "other"));
+  return {
+    ok,
+    apps,
+    text: res.text,
+    error: ok ? "" : (res.timeout ? "timeout" : (badShape ? "list-purchases: неожиданный ответ ipatool" : res.text)),
+    authInvalid,
+    timeout: !!res.timeout,
+    errorKind
+  };
+}
+
+async function listPurchases(all = false) {
+  const timeout = all ? 180000 : 90000;
+  let res = await listPurchasesOnce(!!all, timeout);
+  if (!res.ok && !res.authInvalid && !res.timeout) {
+    const retry = await listPurchasesOnce(!!all, timeout);
+    if (retry.ok || retry.authInvalid || retry.errorKind !== "timeout") res = retry;
   }
-  return { ok: res.ok || apps.length > 0, apps, text: res.text, error: res.ok ? "" : res.text };
+  if (res.ok && !res.authInvalid && !res.apps.length && !all) {
+    res = await listPurchasesOnce(true, 180000);
+  }
+  return res;
 }
 
 async function listVersions(appId, bundle) {
@@ -495,12 +540,18 @@ function downloadStream(opts, onLine, onProgress) {
       if (jobId) alive.delete(String(jobId));
       resolve({ ok: false, error: String(e), text, file: opts.output });
     });
-    child.on("close", (code) => {
+    child.on("close", async (code) => {
+      const cancelled = !!(jobId && !alive.has(String(jobId)));
       if (jobId) alive.delete(String(jobId));
       try { outReader.flush(); } catch { }
       try { errReader.flush(); } catch { }
       log.log("ipatool", args.join(" ") + " → code " + code);
-      resolve({ ok: code === 0, code, text, file: opts.output });
+      let authInvalid = false;
+      if (code !== 0 && !cancelled && authErrorText(text)) {
+        authInvalid = true;
+        try { await invalidateSession(); } catch { }
+      }
+      resolve({ ok: code === 0, code, text, file: opts.output, authInvalid });
     });
   });
 }

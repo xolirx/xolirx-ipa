@@ -23,6 +23,7 @@ function run(file, args, options = {}) {
       child = track(spawn(file, args, {
         cwd,
         windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
         env: { ...process.env, ...(env || {}) }
       }));
     } catch (e) {
