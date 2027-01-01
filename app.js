@@ -3887,7 +3887,7 @@
       if (el) el.textContent = dir || "—";
     });
     const footV = $("#footVersion");
-    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.1.0"}`;
+    if (footV) footV.textContent = `XOLIRX IPA ${(state.appInfo && state.appInfo.version) || "2.1.1"}`;
     const footP = $("#footPlatform");
     if (footP) footP.textContent = `Electron ${(state.appInfo && state.appInfo.electron) || "—"} · Windows x64`;
   }
