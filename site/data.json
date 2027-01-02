@@ -1,0 +1,38 @@
+{
+  "generatedAt": "2027-01-02T05:07:29.150Z",
+  "version": "2.1.1",
+  "release": {
+    "tag": "v2.1.1",
+    "version": "2.1.1",
+    "name": "XOLIRX IPA 2.1.1",
+    "publishedAt": "2027-01-01T06:27:47Z",
+    "url": "https://github.com/xolirx/xolirx-ipa/releases/tag/v2.1.1",
+    "notes": [
+      "Apple ID session validation now uses live purchase history instead of local auth info: expired or revoked sessions (HTTP 401/403, \"session expired\", \"not logged in\") are detected, local auth is revoked, purchases and ownership are cleared, and the login window opens with the saved email prefilled.",
+      "Network and timeout errors no longer look like an empty account: the existing purchase list stays visible with an inline alert and a Retry button.",
+      "Session expiry is handled the same way in account check, IPA downloads and the download queue.",
+      "Bank mask catalog synced with AppsList.txt: 119 brands and 340 masks (+13, including T-Bank \"Strata Archeology\", Alfa-Bank \"Arena\" and \"Life Compass\", Alfa-Bank Belarus \"Domovoy Khab\", GigaChat \"Gather Desc\", VK Video \"WatchFlow\", VTB Investments \"Prilla\", Gazprombank \"ReadLoop\", SberSound \"Feeltune\", T-Business \"MysticalMerchant\", T-Investments \"HomeChoresLog\").",
+      "New masks from AppsList.txt and AppsListCustom.txt are merged automatically on catalog refresh, persisted in cache, and new brands are created automatically.",
+      "Version 2.1.1."
+    ],
+    "installer": {
+      "name": "XOLIRX-IPA-Setup-2.1.1-x64.exe",
+      "size": 106266953,
+      "url": "https://github.com/xolirx/xolirx-ipa/releases/download/v2.1.1/XOLIRX-IPA-Setup-2.1.1-x64.exe",
+      "sha256": "d09275fdc3c3be2098a6b5f6e533cf6f466beccc5c9480d6e70f58a1f1979997",
+      "sha512": "E7or2yzsTP3OFULu9HyBbMqjJsh88STRC6CS4gYAGiTucuAeQW9Dq3k33wzNDmOaPTiF1coa4b+F3630BGXIUQ=="
+    }
+  },
+  "restore": {
+    "brands": 119,
+    "masks": 340,
+    "banks": 68,
+    "services": 51,
+    "originals": 31
+  },
+  "catalog": {
+    "apps": 287,
+    "sourceTotal": 764,
+    "storefront": "us"
+  }
+}
